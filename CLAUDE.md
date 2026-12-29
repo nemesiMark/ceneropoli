@@ -4,7 +4,7 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 
 ## Dove sta
 - Online: https://nemesimark.github.io/ceneropoli/ (GitHub Pages, ramo `main`, cartella principale). Si ripubblica a ogni push su `main`.
-- Repository pubblico `nemesiMark/ceneropoli`. Il `LEGGIMI.md` è la pagina che vede chi arriva: gioco, comandi, tabelle, crediti, versioni.
+- Repository pubblico `nemesiMark/ceneropoli`. Il `LEGGIMI.md` è scritto per chi arriva da fuori: gioco, comandi, tabelle, crediti, versioni. GitHub non lo mostra da solo: si apre dall'elenco dei file.
 
 ## Come si prova
 - A mano: un server statico nella cartella (`python3 -m http.server 8000`). Con il doppio clic su `index.html` i moduli non partono.

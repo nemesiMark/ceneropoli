@@ -12,7 +12,7 @@ Il gioco è gratuito, non chiede un account e non raccoglie dati. Contiene viole
 
 - Un computer con mouse e tastiera. Il gioco non è adatto a telefoni e tablet.
 - Un browser aggiornato. Il gioco è provato su Mac con Chrome, Firefox e il motore di Safari. Edge usa lo stesso motore di Chrome, ma non è provato.
-- Circa 25 MB da scaricare al primo avvio.
+- Circa 19 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
 
 Se il gioco va a scatti, apri le opzioni e scegli la qualità «Bassa». Il gioco abbassa da solo la risoluzione quando la scheda video non tiene il passo.
 
