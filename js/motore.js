@@ -1,0 +1,53 @@
+// Motore grafico: carica i dati, costruisce la città e disegna un fotogramma. Il gioco vero sta negli altri file.
+import * as THREE from 'three';
+import { creaMappa, S, H } from './mappa.js';
+import { creaGeometria } from './geometria.js';
+import { creaLuce } from './luce.js';
+import { U, STR_U, OPZ, creaRumore } from './materiali.js';
+import { Carico, binario, json, strati, volume3D } from './carica.js';
+import { creaCitta } from './citta.js';
+import { Ombre } from './ombre.js';
+import { Oggetti, OGG_U, VEI_U } from './oggetti.js';
+import { Decoro } from './decoro.js';
+import { Ambiente } from './ambiente.js';
+import { Post } from './post.js';
+import { Corpi } from './corpi.js';
+export const QUALITA = {
+  bassa: { sup: 512, ogg: 256, vei: 512, foglio: 0.5, omA: 2048, omB: 1024, msaa: 0, ao: 0, raggi: 0, dpr: 1, min: 0.6, lontano: 0.7, zombie: 60 },
+  media: { sup: 1024, ogg: 512, vei: 1024, foglio: 0.75, omA: 4096, omB: 1024, msaa: 4, ao: 7, raggi: 8, dpr: 1.25, min: 0.6, lontano: 1, zombie: 90 },
+  alta: { sup: 1024, ogg: 512, vei: 1024, foglio: 1, omA: 4096, omB: 2048, msaa: 4, ao: 12, raggi: 14, dpr: 2, min: 0.7, lontano: 1.5, zombie: 100 },
+};
+const n2 = (i) => String(i).padStart(2, '0'), respira = () => new Promise((f) => setTimeout(f, 0));
+export class Motore {
+  constructor(canvas, q = 'media') {
+    this.q = QUALITA[q] || QUALITA.media; OPZ.nitido = !this.q.msaa; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' })); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.autoClear = false;
+    this.scena = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, 0.08, 1100); this.scOmbre = []; this.post = new Post(r, this.q); this.scala = 1; this.adatta = 1; this.media = 16; this.attesa = 0; this.stabile = 0; this.dinamica = true; this.soglia = 19.5; this.prima = 0; this.tetto = 1.1; this.divieto = 0; this.pena = 30; this.torcia = 0; this.lampo = 0; this.effetti = null; this.finestra();
+  }
+  async prepara(avviso) {
+    const C = new Carico(avviso), { r, q } = this, serie = (d, n, e) => Array.from({ length: n }, (_, i) => `assets/${d}/${n2(i)}${e}`); C.attendi(7); await respira();
+    const lavori = Promise.all([binario('assets/oggetti/oggetti.bin', C), json('assets/oggetti/oggetti.json', C), strati(r, serie('superfici', 27, 'c.webp'), q.sup, true, C, q.sup !== 1024), strati(r, serie('superfici', 27, 'n.jpg'), 512, false, C), binario('assets/veicoli/veicoli.bin', C), json('assets/veicoli/veicoli.json', C)]); C.attendi(2);
+    const M = (this.M = creaMappa()); Decoro.erba(M); C.fatto(); await respira(); const G = creaGeometria(M); C.fatto(); await respira(); const L = (this.L = creaLuce(M)); C.fatto(); await respira();
+    U.tLuce.value = volume3D(L.dati, S, S, 14, THREE.RGBAFormat, true); U.tMuri.value = volume3D(L.muri, S, S, 14, THREE.RedFormat, false); U.tRum.value = creaRumore(); C.fatto(); await respira();
+    const [bin, info, alb, tec, binV, infoV] = await lavori; STR_U.tAlb.value = alb; STR_U.tTec.value = tec; const ns = info.strati.length;
+    const nv = infoV.strati.length, serieV = (e) => Array.from({ length: nv }, (_, i) => `assets/veicoli/${i}${e}`); [OGG_U.tOA.value, OGG_U.tOT.value, VEI_U.tOA.value, VEI_U.tOT.value] = await Promise.all([strati(r, serie('oggetti', ns, 'c.webp'), q.ogg, true, C, q.ogg !== 512), strati(r, serie('oggetti', ns, 'n.jpg'), 256, false, C), strati(r, serieV('c.webp'), q.vei, true, C, q.vei !== 1024), strati(r, serieV('n.jpg'), 512, false, C, true)]);
+    this.citta = creaCitta(M, G); this.scena.add(this.citta.gruppo); await respira(); this.oggetti = new Oggetti(M, [{ bin, info }, { bin: binV, info: infoV, vei: true }]); this.scena.add(this.oggetti.gruppo); await respira();
+    const d = (this.decoro = await new Decoro(M).crea(q.foglio)); this.scena.add(d.gruppo); this.scOmbre.push(d.scVicino); C.fatto(); await respira();
+    this.corpi = new Corpi(); await this.corpi.carica(r, C, q); this.scena.add(this.corpi.scena); this.scOmbre.push(this.corpi.scOmbra);
+    this.ombre = new Ombre(r, q.omA, q.omB); this.ambiente = new Ambiente(this.ombre, [this.citta.scOmbra, this.oggetti.scOmbra, d.scOmbra]);
+  }
+  finestra() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.q.dpr); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.misura(); }
+  misura() { const c = this.r.domElement; this.post.misura(Math.max(64, Math.round(c.width * this.scala / 2) * 2), Math.max(64, Math.round(c.height * this.scala / 2) * 2)); }
+  regola(dt) { // se il computer fatica abbassa la risoluzione della scena, a scatti e con calma
+    this.media += (Math.min(60, dt * 1000) - this.media) * 0.04; this.attesa -= dt; this.divieto -= dt; if (!this.dinamica || this.attesa > 0) return; const m = this.media, S = this.soglia, min = this.q.min; let s = this.scala;
+    if (m > S) {
+      this.stabile = 0; if (s > min) { this.prima ||= m; this.tetto = s; this.divieto = this.pena = Math.min(600, this.pena * 2); s = Math.max(min, s - (m > S * 1.33 ? 0.15 : 0.08)); this.attesa = 1.6; }
+      else if (this.prima && m > this.prima * 0.95 && m < 45) { this.soglia = m * 1.17; this.prima = 0; this.tetto = 1.1; s = 1; this.attesa = 3; } // scendere non è servito: il limite è lo schermo (50 o 30 Hz) o il processore, quindi si torna alla risoluzione piena
+    } else { this.prima = 0; if (m < S * 0.867 && s < 1 && this.stabile++ > 400) { this.stabile = 0; const su = Math.min(1, s + 0.06); if (su < this.tetto - 0.04 || this.divieto <= 0) { s = su; this.attesa = 6; } } } // la risoluzione che ha appena fallito si riprova dopo uno, due, quattro minuti
+    if (s !== this.scala) { this.scala = s; this.misura(); }
+  }
+  disegna(dt) {
+    const { cam, r } = this; cam.updateMatrixWorld(); U.uT.value = (U.uT.value + dt) % 3600; r.info.reset(); this.ambiente.passo(dt); this.citta.aggiorna(cam); this.oggetti.aggiorna(cam, this.q.lontano);
+    const p = cam.position, [c, l] = this.L.leggi(p.x, p.y, p.z), luce = c * 0.92 + Math.min(1, l) * 0.28 + 0.06; const meta = Math.min(5, Math.pow(1 / Math.max(luce, 0.04), 0.6)); this.adatta += (meta - this.adatta) * (1 - Math.exp(-dt * (meta > this.adatta ? 0.9 : 2.2))); const f = this.post.mFin.uniforms; f.uE.value = U.uEsp.value = this.ambiente.espo * this.adatta; f.uVolK.value = this.ambiente.vol; this.post.mLum.uniforms.uC.value.x = this.ambiente.chiave; f.uLampo.value = this.lampo + (this.effetti ? this.effetti.lampo : 0); this.decoro.aggiorna(cam, dt, this.effetti, this.q.lontano); if (this.effetti) this.effetti.passo(dt, cam);
+    this.ombre.vicino(this.ambiente.dir, p, [this.oggetti.scVicino, ...this.scOmbre]); r.setRenderTarget(this.post.scena); r.clear(true, true, false); r.render(this.scena, cam); this.post.finisci(cam, dt); this.decoro.mac.dopo(); if (this.effetti) this.effetti.mac.dopo();
+  }
+}

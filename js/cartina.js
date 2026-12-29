@@ -1,0 +1,32 @@
+// Cartina della città (tasto M): un foglio di carta tecnica disegnato una volta sola, con sopra le posizioni aggiornate.
+import { S, NOMI_ZONE, caso } from './mappa.js';
+const L = 1440, K = L / (S + 24), O = 12 * K, INK = '#1B1D1A', ADR = '#E06A10';
+export class Cartina {
+  constructor(G, el) { this.G = G; this.el = el; el.innerHTML = '<div class="cartina-foglio"><canvas></canvas></div>'; this.c = el.querySelector('canvas'); this.c.width = this.c.height = L; this.x = this.c.getContext('2d'); this.aperta = false; this.t = 0; }
+  apri(v = !this.aperta) { this.aperta = v; this.el.hidden = !v; if (v) { this.base ||= this.stampa(); this.t = 0; this.disegna(); } }
+  // il foglio: isolati, palazzi, nomi, griglia, pieghe
+  stampa() {
+    const M = this.G.M, r = caso(77), f = document.createElement('canvas'); f.width = f.height = L; const c = f.getContext('2d'), X = (v) => O + v * K, box = (x0, z0, x1, z1) => c.rect(X(x0), X(z0), (x1 - x0) * K, (z1 - z0) * K);
+    c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, L, L); c.fillStyle = '#D3D7CA'; c.beginPath(); box(0, 0, S, S); c.fill();
+    for (const b of M.isolati) { c.fillStyle = b.q === 'PAR' ? '#A9B594' : b.q === 'PIA' ? '#C9CDBF' : '#B9BFAE'; c.beginPath(); box(b.x0, b.z0, b.x1, b.z1); c.fill(); }
+    // palazzi chiusi: grigio pieno. Visitabili: inchiostro, con il numero dei piani
+    for (const e of M.edifici) { if (!e || e.aperto) continue; c.fillStyle = '#98A08D'; c.beginPath(); box(e.x0, e.z0, e.x1, e.z1); c.fill(); }
+    c.lineWidth = 1.4; for (const e of M.edifici) { if (!e || !e.aperto) continue; c.fillStyle = '#3D423A'; c.strokeStyle = INK; c.beginPath(); box(e.x0, e.z0, e.x1, e.z1); c.fill(); c.stroke(); if (e.n > 1) { c.fillStyle = '#E3E6DB'; c.font = '700 21px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(e.n), X((e.x0 + e.x1) / 2), X((e.z0 + e.z1) / 2) + 1); } }
+    const v = M.viadotto; if (v) { c.strokeStyle = INK; c.lineWidth = 2; c.setLineDash([9, 5]); for (const t of v.tratti) c.strokeRect(X(t.x0), X(v.z0), (t.x1 - t.x0) * K, (v.z1 - v.z0) * K); c.setLineDash([]); }
+    c.fillStyle = '#5D7350'; for (const a of M.alberi) { c.globalAlpha = 0.5; c.beginPath(); c.arc(X(a.x), X(a.z), 3.4, 0, 7); c.fill(); } c.globalAlpha = 1;
+    // nomi delle zone, una volta per gruppo di isolati
+    const visti = new Set(); c.textAlign = 'center'; c.textBaseline = 'middle'; for (const b of M.isolati) { const vic = M.isolati.find((q) => visti.has(q) && q.q === b.q && Math.abs(q.i - b.i) + Math.abs(q.j - b.j) <= 2); if (vic) { visti.add(b); continue; } visti.add(b); const t = NOMI_ZONE[b.q], x = X((b.x0 + b.x1) / 2), y = X(b.z1) + 15; c.font = '700 25px "Barlow Condensed"'; const w = c.measureText(t).width + 16; c.fillStyle = '#D3D7CA'; c.fillRect(x - w / 2, y - 14, w, 28); c.fillStyle = INK; c.fillText(t, x, y + 1); }
+    c.font = '700 24px "Courier Prime"'; for (let i = 0; i < 6; i++) { const m = X(40 + i * 80); c.fillStyle = INK; c.fillText('ABCDEF'[i], m, 17); c.fillText('ABCDEF'[i], m, L - 16); c.fillText(String(i + 1), 17, m); c.fillText(String(i + 1), L - 17, m); } c.strokeStyle = 'rgba(27,29,26,.16)'; c.lineWidth = 1; for (let i = 0; i <= 6; i++) { const m = X(i * 80); c.beginPath(); c.moveTo(m, O); c.lineTo(m, L - O); c.moveTo(O, m); c.lineTo(L - O, m); c.stroke(); } c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(O, O, S * K, S * K);
+    // pieghe e macchie della carta
+    for (const m of [L / 4, L / 2, L * 0.75]) for (const o of [0, 1]) { const g = o ? c.createLinearGradient(0, m - 7, 0, m + 7) : c.createLinearGradient(m - 7, 0, m + 7, 0); g.addColorStop(0, 'rgba(40,44,36,0)'); g.addColorStop(0.48, 'rgba(40,44,36,.20)'); g.addColorStop(0.52, 'rgba(255,255,248,.32)'); g.addColorStop(1, 'rgba(255,255,248,0)'); c.fillStyle = g; o ? c.fillRect(0, m - 7, L, 14) : c.fillRect(m - 7, 0, 14, L); }
+    for (let i = 0; i < 9; i++) { const x = r() * L, y = r() * L, q = 50 + r() * 170, g = c.createRadialGradient(x, y, q * 0.2, x, y, q); g.addColorStop(0, `rgba(74,66,44,${0.05 + r() * 0.07})`); g.addColorStop(0.9, 'rgba(74,66,44,.06)'); g.addColorStop(1, 'rgba(74,66,44,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); } return f;
+  }
+  passo(dt) { if (this.aperta && (this.t -= dt) < 0) { this.t = 0.05; this.disegna(); } }
+  disegna() {
+    const { x: c, G } = this, X = (v) => O + v * K, g = G.giocatore, o = G.ondate; c.drawImage(this.base, 0, 0); const quad = (x, z, r, col) => { c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.rect(X(x) - r, X(z) - r, r * 2, r * 2); c.fill(); c.stroke(); };
+    for (const D of G.lotta.difese) quad(D.x, D.z, 6, D.id === 'torretta' ? '#2F5D8A' : '#8D9382'); for (const m of G.lotta.mine) { c.fillStyle = INK; c.beginPath(); c.arc(X(m.x), X(m.z), 5, 0, 7); c.fill(); }
+    if (o.cassa) { quad(o.cassa.x, o.cassa.z, 13, ADR); c.fillStyle = INK; c.font = '700 22px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('C', X(o.cassa.x), X(o.cassa.z) + 1); }
+    if (o.fase === 'ondata') for (const z of G.orda.vivi) if (z.T.capo || o.restano <= 5) { c.fillStyle = '#B3261E'; c.beginPath(); c.arc(X(z.x), X(z.z), z.T.capo ? 11 : 8, 0, 7); c.fill(); }
+    c.save(); c.translate(X(g.p.x), X(g.p.z)); c.rotate(-g.r); c.fillStyle = ADR; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -22); c.lineTo(15, 16); c.lineTo(0, 7); c.lineTo(-15, 16); c.closePath(); c.stroke(); c.fill(); c.restore();
+  }
+}

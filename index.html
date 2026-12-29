@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ceneropoli</title>
+<meta name="description" content="Sparatutto in prima persona da giocare nel browser. Ondate di zombie sempre più grandi in una città in rovina, con 54 palazzi da esplorare fino al tetto. Gratis, senza account.">
+<meta name="theme-color" content="#1B1D1A">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="canonical" href="https://nemesimark.github.io/ceneropoli/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="it_IT">
+<meta property="og:url" content="https://nemesimark.github.io/ceneropoli/">
+<meta property="og:title" content="Ceneropoli">
+<meta property="og:description" content="Ondate di zombie in una città in rovina, con 54 palazzi da esplorare fino al tetto. Si gioca nel browser, con mouse e tastiera.">
+<meta property="og:image" content="https://nemesimark.github.io/ceneropoli/anteprima.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/caratteri/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/caratteri/CourierPrime-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="scena" aria-label="Ceneropoli, vista in prima persona"></canvas>
+<div id="hud" hidden></div>
+<div id="cartina" hidden></div>
+<div id="negozio" hidden></div>
+<main id="menu" class="menu"></main>
+<noscript><p class="senza">Ceneropoli funziona solo con JavaScript attivo.</p></noscript>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+// Casco su duecento morsi; Adrenalina: tempi di ricarica e recupero del fiato.
+export const opzioni = { q: 'bassa' };
+export default async ({ vai, dico }) => {
+  await vai(async () => { const G = __C.G; localStorage.clear(); G.nuovaPartita(); await new Promise((f) => setTimeout(f, 300)); G.ondate.tPausa = 99999; G.tGuida = 99; G.iGuida = 9; __C.avanti(0.3); });
+  dico('casco', await vai(() => { const G = __C.G, g = G.giocatore; const media = (n) => { let s = 0, zero = 0; for (let i = 0; i < n; i++) { g.vita = 100; g.corazza = 0; g.feri(20, 205, 290, 'morso'); const d = 100 - g.vita; s += d; if (d < 0.01) zero++; __C.avanti(0.05); } g.vita = 100; return { media: +(s / n).toFixed(2), parati: zero, su: n }; }; g.equip.delete('casco'); const a = media(200); g.equip.add('casco'); const b = media(200); return { senza: a, casco: b }; }));
+  dico('adrenalina', await vai(async () => { const G = __C.G, g = G.giocatore, l = G.lotta; g.immortale = true; const ric = () => { l.arma.colpi = 3; l.mun.corte = 60; G.com.nuovi.add('KeyR'); let t = 0; for (; t < 5 && l.arma.colpi <= 3; t += 1 / 60) __C.avanti(1 / 60); return +t.toFixed(2); }, fiato = () => { g.fiato = 0.05; g.stanco = false; let t = 0; for (; t < 8 && g.fiato < 0.999; t += 1 / 60) __C.avanti(1 / 60); return +t.toFixed(2); }; l.scegli('pistola'); __C.avanti(1); g.equip.delete('riflessi'); const a = [ric(), fiato()]; __C.avanti(1); g.equip.add('riflessi'); const b = [ric(), fiato()]; return { senza: a, con: b }; }));
+};

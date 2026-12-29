@@ -1,0 +1,14 @@
+{
+  "name": "ceneropoli-strumenti",
+  "private": true,
+  "type": "module",
+  "description": "Script che preparano superfici e modelli e che provano il gioco. Il gioco online non li usa.",
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "puppeteer-core": "^26.3.0",
+    "sharp": "^0.35.6"
+  }
+}
