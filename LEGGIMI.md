@@ -143,6 +143,13 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 
 ## Versioni
 
+### 1.2.2 (30/12/2026)
+
+- **Impugnature**: ricalcolate per tutte le armi. La mano destra avvolge il calcio, l'indice arriva al grilletto e la sinistra regge l'arma da sotto. Polsi e gomiti si piegano come quelli di una persona.
+- **Fucile a pompa**: in mira il braccio destro scende e non copre più la vista.
+- **Zombie che strisciano**: stanno con la pancia a terra, si tirano avanti una mano alla volta e trascinano le gambe. Il corpo si appoggia anche a scale e marciapiedi.
+- **Corretto, arti staccati**: uno zombie che perde la testa, un braccio o una gamba non li mostra più.
+
 ### 1.2.1 (30/12/2026)
 
 - **Mappa piccola**: ora gira con te. La direzione in cui guardi è sempre in alto e una «N» sul bordo segna il nord. I nomi delle zone e i numeri dei piani restano solo sulla cartina grande.

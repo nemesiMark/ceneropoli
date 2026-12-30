@@ -72,16 +72,7 @@ const LAV = [ // nome nel gioco, file, durata del ciclo in sessantesimi, quanti 
 if (process.env.PROVA) { LAV.length = 0; for (const x of process.env.PROVA.split(' ')) { const [f, q] = x.split(':'), t = f.slice(-2); LAV.push([f.replace('_', '').replace(/F[WR]$|ID$/, (m) => ({ FW: 'w', FR: 'r', ID: 'i' })[m]), f, { ...(t === 'FW' ? { min: 56, max: 170, tipo: 'passo' } : t === 'FR' ? { min: 34, max: 110, tipo: 'passo' } : { min: 120, max: 260, tipo: 'fermo' }), quanti: +q || 1 }]); } } // PROVA="Drunk_FW:2 Old_ID": guarda altri stili senza toccare l'elenco
 for (const [nome, file, o] of LAV) { const fr = leggi(file), t = trova(fr, o); if (!t.length) console.log('NESSUN ciclo per', nome); t.forEach((x, i) => { ciclo(nome + (i + 1), fr, x); console.log((nome + (i + 1)).padEnd(15), 'scarto', x[0].toFixed(0).padStart(5), 'da', x[1], 'durata', (x[2] / 60).toFixed(2) + 's', 'velocita', (x[3] / 100).toFixed(2)); }); }
 
-// strisciante: posa a terra, le braccia tirano a turno
-{ const N = 54, out = [], X = (g) => qa(0, g), Y = (g) => qa(1, g), Z = (g) => qa(2, g), m = (...l) => l.reduce((a, b) => mulq(a, b));
-  for (let i = 0; i < N; i++) {
-    const a = i / N * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a), q = [];
-    q[0] = m(Y(s * 9), X(84), Y(s * 6)); q[1] = m(Y(s * 5), X(76)); q[2] = m(Y(-s * 9), X(66 + 3 * c), Y(-s * 10)); q[3] = m(Y(-s * 6), X(40)); q[4] = m(Y(-s * 4), X(14 + 6 * Math.cos(2 * a)));
-    for (const [k, l] of [[5, 1], [9, -1]]) { const f = l > 0 ? a : a + Math.PI, av = Math.sin(f), su = Math.max(0, Math.cos(f)); q[k] = m(Y(-s * 9), X(66)); // braccio in avanti e poi tirato indietro
-      q[k + 1] = m(Y(-l * (52 + 34 * av)), Z(l * (-6 + 16 * su))); q[k + 2] = m(Y(-l * (96 - 22 * av)), Z(l * (-16 + 12 * su))); q[k + 3] = m(Y(-l * (88 - 10 * av)), Z(l * (-6 + 30 * su))); }
-    for (const [k, l] of [[13, 1], [16, -1]]) { const f = l > 0 ? a : a + Math.PI; q[k] = m(Y(l * 7 + 6 * Math.sin(f)), X(88 + 3 * Math.sin(f))); q[k + 1] = m(Y(l * 5 + 8 * Math.sin(f)), X(94)); q[k + 2] = m(Y(l * 14), X(140)); }
-    out.push({ q, r: [s * 2.5, 17 + 1.2 * Math.cos(2 * a), 3 * Math.sin(2 * a)] });
-  } salva('striscia1', out, 0.62); }
+// chi striscia non sta qui: il suo movimento lo calcola js/strisciare.js
 const tot = new Int16Array(dati.reduce((s, d) => s + d.length, 0)); { let o = 0; for (const d of dati) { tot.set(d, o); o += d.length; } }
 fs.writeFileSync(FUORI + 'moto.bin', Buffer.from(tot.buffer)); fs.writeFileSync(FUORI + 'moto.json', JSON.stringify({ passo: 79, clip })); console.log('clip', clip.length, 'peso', (tot.length * 2 / 1024).toFixed(0) + ' KB');
 

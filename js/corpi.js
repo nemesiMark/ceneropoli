@@ -78,7 +78,7 @@ export class Corpi {
     const a = new Float32Array(NB * 4), j = new Float32Array(NB * 3), d = new Float32Array(NB * 3); for (let i = 0; i < NB; i++) { A[i].toArray(a, i * 4); for (let k = 0; k < 3; k++) { j[i * 3 + k] = J[i][k]; d[i * 3 + k] = J[i][k] - (i ? J[PADRE[i]][k] : 0); } } return { nome: c.nome, alto: c.alto, lod: c.lod, A: a, J: j, D: d, k: J[14][1] / 0.94, base: {} };
   }
   appoggi() { // per ogni corpo e movimento: di quanto alzare il bacino perché i piedi tocchino terra
-    const P = new Float32Array(NB * 3), G = new Float32Array(NB * 4); for (const v of this.corpi) for (const c of Object.values(this.clip)) { let m = 9; for (let f = 0; f < c.n; f += 2) { this.leggi(c, f / c.n, this.gs, this.pg); this.fk(v, this.gs, this.pg, G, P, 0); if (c.nome.startsWith('striscia')) { for (const i of [0, 2, 8, 9, 12, 13, 15, 16, 18, 19]) m = Math.min(m, P[i * 3 + 1] - 0.07); m = Math.min(m, P[0 * 3 + 1] - 0.13); } else m = Math.min(m, P[16 * 3 + 1] - v.J[16 * 3 + 1], P[19 * 3 + 1] - v.J[19 * 3 + 1]); } v.base[c.nome] = -m; }
+    const P = new Float32Array(NB * 3), G = new Float32Array(NB * 4); for (const [iv, v] of this.corpi.entries()) for (const c of Object.values(this.clip)) { if (c.base) { v.base[c.nome] = c.base[iv]; continue; } let m = 9; for (let f = 0; f < c.n; f += 2) { this.leggi(c, f / c.n, this.gs, this.pg); this.fk(v, this.gs, this.pg, G, P, 0); m = Math.min(m, P[16 * 3 + 1] - v.J[16 * 3 + 1], P[19 * 3 + 1] - v.J[19 * 3 + 1]); } v.base[c.nome] = -m; }
   }
   leggi(c, fase, G, p) { // posa di un movimento a una certa fase (0–1), ripetuto
     const M = this.moto, f = (fase - Math.floor(fase)) * c.n, i = Math.floor(f) % c.n, j = (i + 1) % c.n, t = f - Math.floor(f), a = c.inizio + i * 79, b = c.inizio + j * 79; for (let k = 0; k < 19; k++) { const x = a + k * 4, y = b + k * 4, s = (M[x] * M[y] + M[x + 1] * M[y + 1] + M[x + 2] * M[y + 2] + M[x + 3] * M[y + 3] < 0 ? -t : t) / 32767, u = (1 - t) / 32767, o = k * 4; for (let q = 0; q < 4; q++) G[o + q] = M[x + q] * u + M[y + q] * s; } for (let q = 0; q < 3; q++) p[q] = (M[a + 76 + q] * (1 - t) + M[b + 76 + q] * t) / 10000;
@@ -90,7 +90,8 @@ export class Corpi {
     P[0] = p[0] * v.k; P[1] = p[1] * v.k + dy; P[2] = p[2] * v.k; for (let i = 1; i < NB; i++) { const a = PADRE[i]; gv(this.pt, 0, O, a * 4, v.D[i * 3], v.D[i * 3 + 1], v.D[i * 3 + 2]); P[i * 3] = P[a * 3] + this.pt[0]; P[i * 3 + 1] = P[a * 3 + 1] + this.pt[1]; P[i * 3 + 2] = P[a * 3 + 2] + this.pt[2]; }
   }
   scrivi(z) { // porta la posa di uno zombie nella texture. z: {v, riga, G (20×4), P (20×3, nel mondo), scala, persi}
-    const v = z.v, T = this.posa, b = z.riga * NB * 8; for (let i = 0; i < NB; i++) { const o = b + i * 8, g = i * 4, s = z.kb ? z.scala * z.kb[i] : z.scala; // kb: misura propria di ogni osso if (z.persi && z.persi & (1 << i)) { const a = z.monco[i]; T[o] = T[o + 1] = T[o + 2] = 0; T[o + 3] = 1; T[o + 4] = z.P[a * 3]; T[o + 5] = z.P[a * 3 + 1]; T[o + 6] = z.P[a * 3 + 2]; T[o + 7] = 0; continue; }
+    const v = z.v, T = this.posa, b = z.riga * NB * 8; for (let i = 0; i < NB; i++) { const o = b + i * 8, g = i * 4, s = z.kb ? z.scala * z.kb[i] : z.scala; // kb: misura propria di ogni osso
+      if (z.persi && z.persi & (1 << i)) { const a = z.monco[i]; T[o] = T[o + 1] = T[o + 2] = 0; T[o + 3] = 1; T[o + 4] = z.P[a * 3]; T[o + 5] = z.P[a * 3 + 1]; T[o + 6] = z.P[a * 3 + 2]; T[o + 7] = 0; continue; }
       T[o] = z.G[g]; T[o + 1] = z.G[g + 1]; T[o + 2] = z.G[g + 2]; T[o + 3] = z.G[g + 3]; gv(this.pt, 0, z.G, g, v.J[i * 3], v.J[i * 3 + 1], v.J[i * 3 + 2]); T[o + 4] = z.P[i * 3] - this.pt[0] * s; T[o + 5] = z.P[i * 3 + 1] - this.pt[1] * s; T[o + 6] = z.P[i * 3 + 2] - this.pt[2] * s; T[o + 7] = s; }
     this.sporca = true;
   }

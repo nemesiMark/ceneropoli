@@ -11,9 +11,9 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 - Prove automatiche, da `strumenti/` (la prima volta `npm install`: `node_modules` è fuori da git):
   - `node prova-gioco.mjs copioni/<nome>.mjs [cartella uscita]`: Chrome senza finestra. Accende e spegne da sola server e browser. `QUAL=bassa|media|alta` sceglie la qualità. `FIREFOX=<programma>` usa Firefox.
   - `node prova-safari.mjs copioni/<nome>.mjs`: lo stesso nel motore di Safari, senza `pag.mouse` e `pag.keyboard`.
-  - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie), `prova-percorsi` (l'orda vera: nessuno zombie deve restare bloccato o attraversare i muri), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
+  - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie; chi striscia resta a terra e tiene ferma la mano piantata), `prova-percorsi` (l'orda vera: nessuno zombie deve restare bloccato o attraversare i muri), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
   - In Chrome: `prova-orda`, `prova-corpi`, `prova-armi`, `prova-effetti`.
-- Per guardare senza browser, con un disegnatore in puro Node (`vista.mjs`): `guarda-luoghi` (stanze e vie), `guarda-oggetti`, `guarda-corpi` (zombie in movimento), `prova-mani` con il nome di una foto. L'uso è in cima a ogni file. Se la foto di `guarda-luoghi` finisce in `.json`, prepara le stesse viste per Chrome: `node prova.mjs viste.json cartella`.
+- Per guardare senza browser, con un disegnatore in puro Node (`vista.mjs`): `guarda-luoghi` (stanze e vie), `guarda-oggetti`, `guarda-corpi` (zombie in movimento; `SUOLO=scala|scende|marciapiede|bordo` cambia il terreno), `prova-mani` con il nome di una foto (`GIRA=` guarda l'arma da fuori). L'uso è in cima a ogni file. Se la foto di `guarda-luoghi` finisce in `.json`, prepara le stesse viste per Chrome: `node prova.mjs viste.json cartella`.
 - La prima riga di ogni copione dice che cosa controlla. Per le foto usa `scatto`, non `pag.screenshot`: `__C.avanti()` fa avanzare solo la logica e non ridisegna. Senza finestra il blocco del puntatore va imitato: vedi `copioni/vero.mjs`.
 - Nell'indirizzo: `?prova=gioco` comanda i fotogrammi da `window.__C` (`js/prove.js`), `?prova=vero` è il gioco normale più `__C`, `q=bassa|media|alta` forza la qualità.
 
@@ -23,8 +23,8 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 - Arredo: `arredi` (strade, veicoli, lampioni, bottino) chiama `stanze` (interni, una stanza alla volta) e `fuori` (spazi aperti, facciate, tetti). Questi file e `mappa` si importano a vicenda: usa i nomi di `mappa` solo dentro le funzioni.
 - Grafica: `motore` (livelli di qualità, risoluzione dinamica), `strati`, `materiali`, `luce`, `ombre`, `ambiente` (momenti del giorno), `post`, `effetti`, `carica`.
 - Azione: `fisica`, `navigazione`, `giocatore`, `comandi`, `arsenale` (dati e prezzi), `combattimento`, `ondate`.
-- Mani: `mano` (movimenti), `dita` (17 ossa), `pezzi` (cartucce e granate calcolate), `assets/armi/prese.json` (impugnature).
-- Zombie: `zombie` (che cosa fanno), `portamento` (come si muove il corpo), `caduta` (corpi che cadono), `corpi` (disegno).
+- Mani: `mano` (movimenti), `dita` (17 ossa e gomito), `pezzi` (cartucce e granate calcolate), `assets/armi/prese.json` (impugnature).
+- Zombie: `zombie` (che cosa fanno), `portamento` (come si muove il corpo), `strisciare` (chi striscia: movimento calcolato, non sta in `moto.bin`), `caduta` (corpi che cadono), `corpi` (disegno).
 - Interfaccia: `hud`, `cartina`, `negozio`, `menu`, `salva` (localStorage, chiave `ceneropoli.v1`). Suono: `sintesi` calcola tutti i suoni, `audio` li mette nello spazio.
 - `assets/` file pronti per il gioco. `vendor/three/` copia di Three.js. `strumenti/` script di preparazione e di prova: il gioco online non li usa.
 

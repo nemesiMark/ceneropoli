@@ -25,18 +25,18 @@ export function creaFisica(M) {
   const esterna = (f, c) => { const e = edDi[c]; return !e || (f >= edifici[e].n && !stanzaDi[f * N2 + c]); };
   const mezzo = (f, a, b) => (esterna(f, a) || esterna(f, b) ? 0.15 : 0.1); // mezzo spessore del muro tra due celle
 
-  // --- appoggio più alto non sopra «max»; r allarga gli arredi, così non si cade al primo centimetro
-  const ap = { y: 0, che: 'asfalto', u: null };
+  // --- appoggio più alto non sopra «max»; r allarga gli arredi, così non si cade al primo centimetro. rampa: la scala, se l'appoggio è una scala
+  const ap = { y: 0, che: 'asfalto', u: null, rampa: null };
   function appoggio(x, z, max, r = 0.16) {
-    const X = Math.floor(x), Z = Math.floor(z); ap.y = -40; ap.che = 'asfalto'; ap.u = null; if (X < 0 || Z < 0 || X >= S || Z >= S) return ap; const k = Z * S + X, e = edDi[k];
+    const X = Math.floor(x), Z = Math.floor(z); ap.y = -40; ap.che = 'asfalto'; ap.u = ap.rampa = null; if (X < 0 || Z < 0 || X >= S || Z >= S) return ap; const k = Z * S + X, e = edDi[k];
     if (alto[k]) { if (alto[k] <= max) { ap.y = alto[k]; ap.che = 'ghiaia'; } } else {
       for (let f = Math.min(LIV - 1, Math.floor((max + 0.001) / H)); f >= 0; f--) { const p = pav[f * N2 + k]; if (p && (f || e)) { ap.y = f * H; ap.che = SUONO[p - 1] || 'asfalto'; break; } }
       if (!e) { const t = M.quotaBase(x, z); if (t <= max && t > ap.y) { ap.y = t; ap.che = SUONO[suolo[k] - 1] || 'asfalto'; } }
     }
-    const l = rampe.get(k); if (l) for (const s of l) { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; const y = quotaSup(s, x, z); if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; } }
-    const g = griglia[Math.floor(z / CU) * NU + Math.floor(x / CU)]; if (g) for (const u of g) { if (u.y1 > max || u.y1 <= ap.y || u.y1 - u.y0 < 0.02 || u.vuoto) continue; const dx = x - u.x, dz = z - u.z; if (Math.abs(dx * u.c - dz * u.s) < u.hx + r && Math.abs(dx * u.s + dz * u.c) < u.hz + r) { ap.y = u.y1; ap.che = u.suono; ap.u = u; } }
+    const l = rampe.get(k); if (l) for (const s of l) { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; const y = quotaSup(s, x, z); if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; ap.rampa = s; } }
+    const g = griglia[Math.floor(z / CU) * NU + Math.floor(x / CU)]; if (g) for (const u of g) { if (u.y1 > max || u.y1 <= ap.y || u.y1 - u.y0 < 0.02 || u.vuoto) continue; const dx = x - u.x, dz = z - u.z; if (Math.abs(dx * u.c - dz * u.s) < u.hx + r && Math.abs(dx * u.s + dz * u.c) < u.hz + r) { ap.y = u.y1; ap.che = u.suono; ap.u = u; ap.rampa = null; } }
     // davanzali e parapetti
-    const f = Math.max(0, Math.min(LIV - 1, Math.floor((max - 0.2) / H))), b = f * N2, fx = x - Math.round(x), fz = z - Math.round(z), sopra = (t) => { const q = CORPI[t]; if (t !== B.ANTA && q && q.length && q[0][0] === 0 && q[0][1] < H) { const y = f * H + q[0][1]; if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; } } };
+    const f = Math.max(0, Math.min(LIV - 1, Math.floor((max - 0.2) / H))), b = f * N2, fx = x - Math.round(x), fz = z - Math.round(z), sopra = (t) => { const q = CORPI[t]; if (t !== B.ANTA && q && q.length && q[0][0] === 0 && q[0][1] < H) { const y = f * H + q[0][1]; if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; ap.rampa = null; } } };
     if (Math.abs(fx) < 0.24) { const i = Math.round(x); if (i > 0 && i < S) sopra(mx[b + Z * S + i]); } if (Math.abs(fz) < 0.24) { const i = Math.round(z); if (i > 0 && i < S) sopra(mz[b + i * S + X]); }
     return ap;
   }

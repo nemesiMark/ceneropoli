@@ -2,8 +2,10 @@
 // js/zombie.js decide che cosa fa uno zombie. Qui si decide come lo fa il corpo: si parte dal movimento registrato e lo si guasta.
 // Spazio del corpo: x a sinistra, y in alto, z in avanti, piedi a zero. lato: 1 sinistra, −1 destra.
 import { mq, gv, PADRE } from './corpi.js';
-const TAU = Math.PI * 2, { sin, cos, sqrt, abs, min, max, hypot } = Math, lim = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const onda = (t) => 0.62 * sin(t) + 0.38 * sin(t * 1.73 + 1.3); // rumore liscio tra −1 e 1
+import { distendi, arti } from './strisciare.js';
+const TAU = Math.PI * 2, { sin, cos, sqrt, abs, min, max, hypot } = Math;
+export const lim = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const onda = (t) => 0.62 * sin(t) + 0.38 * sin(t * 1.73 + 1.3); // rumore liscio tra −1 e 1
 export const VICINO = 34; // metri: più lontano niente molle e niente appoggio dei piedi
 
 // Attacchi: durata in secondi (a velocità 1) e momento del colpo (0–1). Ogni tipo di zombie ha i suoi.
@@ -15,7 +17,7 @@ export const ATTI = {
 export const attacchi = (z) => (z.terra ? ['terraS', 'terraD'] : z.T.capo ? ['schianto', 'spazzataS', 'spazzataD'] : z.tipo === 'corridore' ? ['graffioS', 'graffioD', 'ghermita', 'morso'] : ['morso', 'morso', 'ghermita', 'graffioS', 'graffioD']);
 
 // quanto valgono le braccia registrate in ogni movimento: nelle camminate «Zombie» stanno tese in avanti come in un cartone, e non si usano
-const REGISTRATE = { cammina: 0, corre: 0, scatta: 0, fermo: 0, scattaRapace: 0.1, cieco: 0.3, fermoUbriaco: 0.4, scattaCurvo: 0.55, scattaZoppo: 0.55, striscia: 1 };
+const REGISTRATE = { cammina: 0, corre: 0, scatta: 0, fermo: 0, scattaRapace: 0.1, cieco: 0.3, fermoUbriaco: 0.4, scattaCurvo: 0.55, scattaZoppo: 0.55 };
 export const usa = (c) => (c.br ??= REGISTRATE[c.nome.replace(/[12345]s?$/, '')] ?? 0.6);
 const TRONCO = [0.15, 0.16, 0.15, 0.135, 0.15, 0.25, 0.165, 0.2]; // mezza larghezza del tronco di ogni corpo: le braccia non ci entrano
 
@@ -30,7 +32,7 @@ export function carattere(z, R) {
   z.m = {
     gobba: (corre ? f(0.1, 0.42) : f(0.06, 0.5)) * q, collo: f(0.02, 0.34) * q, capo: f(-0.16, 0.26), storta: sbieco * (R() < 0.7 ? f(0.12, 0.5) : f(0, 0.12)) * q, volta: f(-0.22, 0.22) * q, spalla: (R() < 0.7 ? sbieco : -sbieco) * f(0.03, 0.19) * q, torce: f(-0.26, 0.26) * q, ondeggia: (corre ? f(0.02, 0.06) : f(0.04, 0.13)) * (capo ? 1.2 : 1), piega: corre ? f(0, 0.03) : f(0, 0.045),
     piedi: [f(-0.12, 0.45) * (R() < 0.75 ? 0.6 : 1.5), f(-0.12, 0.45) * (R() < 0.75 ? 0.6 : 1.5)], lasca: duro ? f(0.5, 0.7) : f(0.75, 1.25), mandibola: f(0.04, 0.24) * (R() < 0.3 ? 1.6 : 1), braccia: [arto(f, R, t), arto(f, R, t)],
-    t: f(0, 60), spasmo: f(0.5, 5), scatto: f(3, 9), barcolla: 0, passo: 1, cede: 0, vCede: 0, crolla: 0, tuffo: 0, tiene: [0, 0], al: [0, 0], bo: 0, vBo: 0, piano: 0,
+    t: f(0, 60), spasmo: f(0.5, 5), scatto: f(3, 9), barcolla: 0, passo: 1, cede: 0, vCede: 0, peso: 1, tuffo: 0, tiene: [0, 0], al: [0, 0], bo: 0, vBo: 0, piano: 0,
     p: new Float32Array(18), v: new Float32Array(18), q: new Float32Array(18), cern: new Float32Array(6), pie: [0, 0], vive: false, // sei masse: petto, testa, gomito e polso sinistri, gomito e polso destri
     te: [{ fermo: false, x: 0, z: 0, r: 0, ex: 0, ez: 0, er: 0, y: 0, k: 1, su: 0 }, { fermo: false, x: 0, z: 0, r: 0, ex: 0, ez: 0, er: 0, y: 0, k: 1, su: 0 }],
   };
@@ -51,21 +53,21 @@ export function sussulta(z, zona, osso, dx, dy, dz, q) { // q: forza 0–1
 
 // ---------------------------------------------------------------- attrezzi
 const Q1 = new Float32Array(4), Q2 = new Float32Array(4), Q3 = new Float32Array(4), V = new Float32Array(3), B1 = new Float32Array(3), B2 = new Float32Array(3), DU = new Float32Array(3), DF = new Float32Array(3), DM = new Float32Array(3), FL = new Float32Array(3), HH = new Float32Array(3), PA = new Float32Array(3), S0 = new Float32Array(3);
-const asse = (o, x, y, z, a) => { const s = sin(a / 2); o[0] = x * s; o[1] = y * s; o[2] = z * s; o[3] = cos(a / 2); };
-function eulero(o, x, y, z) { const a = sin(x / 2), b = cos(x / 2), c = sin(y / 2), d = cos(y / 2), e = sin(z / 2), f = cos(z / 2); o[0] = a * d * f + b * c * e; o[1] = b * c * f - a * d * e; o[2] = b * d * e - a * c * f; o[3] = b * d * f + a * c * e; } // prima z, poi x, poi y
-const unita = (o) => { const l = hypot(o[0], o[1], o[2]); if (l < 1e-6) return 0; o[0] /= l; o[1] /= l; o[2] /= l; return l; };
-const croce = (o, a, b) => { const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0]; o[0] = x; o[1] = y; o[2] = z; };
-const perp = (o, d) => { const k = o[0] * d[0] + o[1] * d[1] + o[2] * d[2]; o[0] -= d[0] * k; o[1] -= d[1] * k; o[2] -= d[2] * k; return unita(o); };
+export const asse = (o, x, y, z, a) => { const s = sin(a / 2); o[0] = x * s; o[1] = y * s; o[2] = z * s; o[3] = cos(a / 2); };
+export function eulero(o, x, y, z) { const a = sin(x / 2), b = cos(x / 2), c = sin(y / 2), d = cos(y / 2), e = sin(z / 2), f = cos(z / 2); o[0] = a * d * f + b * c * e; o[1] = b * c * f - a * d * e; o[2] = b * d * e - a * c * f; o[3] = b * d * f + a * c * e; } // prima z, poi x, poi y
+export const unita = (o) => { const l = hypot(o[0], o[1], o[2]); if (l < 1e-6) return 0; o[0] /= l; o[1] /= l; o[2] /= l; return l; };
+export const croce = (o, a, b) => { const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0]; o[0] = x; o[1] = y; o[2] = z; };
+export const perp = (o, d) => { const k = o[0] * d[0] + o[1] * d[1] + o[2] * d[2]; o[0] -= d[0] * k; o[1] -= d[1] * k; o[2] -= d[2] * k; return unita(o); };
 function breve(o, ax, ay, az, bx, by, bz, t = 1) { // rotazione più corta da a a b (vettori unitari), fatta solo per la parte t
   let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = 1 + ax * bx + ay * by + az * bz; if (w < 1e-4) { x = 1; y = 0; z = 0; w = 0; } x *= t; y *= t; z *= t; const l = 1 / hypot(x, y, z, w); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l;
 }
-function terna(o, i, X, P, s) { // orientamento di un osso del braccio: asse lungo X, palmo (o cerniera) verso P. Nella posa neutra il braccio va lungo ±x e il palmo guarda −y
+export function terna(o, i, X, P, s) { // orientamento di un osso del braccio: asse lungo X, palmo (o cerniera) verso P. Nella posa neutra il braccio va lungo ±x e il palmo guarda −y
   const xx = X[0] * s, xy = X[1] * s, xz = X[2] * s, yx = -P[0], yy = -P[1], yz = -P[2], zx = xy * yz - xz * yy, zy = xz * yx - xx * yz, zz = xx * yy - xy * yx, t = xx + yy + zz; let a, b, c, d;
   if (t > 0) { const q = 0.5 / sqrt(t + 1); d = 0.25 / q; a = (yz - zy) * q; b = (zx - xz) * q; c = (xy - yx) * q; } else if (xx > yy && xx > zz) { const q = 2 * sqrt(1 + xx - yy - zz); d = (yz - zy) / q; a = 0.25 * q; b = (yx + xy) / q; c = (zx + xz) / q; } else if (yy > zz) { const q = 2 * sqrt(1 + yy - xx - zz); d = (zx - xz) / q; a = (yx + xy) / q; b = 0.25 * q; c = (zy + yz) / q; } else { const q = 2 * sqrt(1 + zz - xx - yy); d = (xy - yx) / q; a = (zx + xz) / q; b = (zy + yz) / q; c = 0.25 * q; }
   o[i] = a; o[i + 1] = b; o[i + 2] = c; o[i + 3] = d;
 }
-const pm = (gs, b, q) => mq(gs, b * 4, q, 0, gs, b * 4), figlio = (v, O, P, i) => { const a = PADRE[i] * 3; gv(V, 0, O, PADRE[i] * 4, v.D[i * 3], v.D[i * 3 + 1], v.D[i * 3 + 2]); P[i * 3] = P[a] + V[0]; P[i * 3 + 1] = P[a + 1] + V[1]; P[i * 3 + 2] = P[a + 2] + V[2]; };
-const lungo = (v, i) => hypot(v.D[i * 3], v.D[i * 3 + 1], v.D[i * 3 + 2]);
+export const pm = (gs, b, q) => mq(gs, b * 4, q, 0, gs, b * 4), figlio = (v, O, P, i) => { const a = PADRE[i] * 3; gv(V, 0, O, PADRE[i] * 4, v.D[i * 3], v.D[i * 3 + 1], v.D[i * 3 + 2]); P[i * 3] = P[a] + V[0]; P[i * 3 + 1] = P[a + 1] + V[1]; P[i * 3 + 2] = P[a + 2] + V[2]; };
+export const lungo = (v, i) => hypot(v.D[i * 3], v.D[i * 3 + 1], v.D[i * 3 + 2]);
 // massa legata con una molla a un punto che si muove: k rigidezza, c freno, g peso. Il calcolo è implicito: non scoppia mai
 function massa(m, i, tx, ty, tz, k, c, g, dt) {
   const o = i * 3, { p, v, q } = m, d = 1 / (1 + dt * c + dt * dt * k), f = c * 0.92 / dt, a = v[o], b = v[o + 1], e = v[o + 2]; let x = (a + dt * (k * (tx - p[o]) + f * (tx - q[o]))) * d, y = (b + dt * (k * (ty - p[o + 1]) + f * (ty - q[o + 1]) - g)) * d, z = (e + dt * (k * (tz - p[o + 2]) + f * (tz - q[o + 2]))) * d;
@@ -81,7 +83,7 @@ function fuori(p, o, a, b, r) { // allontana un punto dall'asse tra a e b (posiz
 // A: che cosa chiede l'azione del momento (attacco, uscita dal suolo, scavalcamento). Le braccia hanno un punto da raggiungere, un peso e una tensione
 const A = { chino: 0, torce: 0, storto: 0, testa: 0, bocca: 0, avanti: 0, giu: 0, bacino: 0, m: [{ x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }, { x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }], gambe: 0, su: [0, 0] };
 function pulisci() { A.chino = A.torce = A.storto = A.testa = A.bocca = A.avanti = A.giu = A.bacino = A.gambe = A.su[0] = A.su[1] = 0; for (const m of A.m) m.w = m.ton = m.apre = 0; }
-const chiave = (f, ...l) => { let i = 0; while (i < l.length - 2 && f > l[i + 2]) i += 2; if (i >= l.length - 2) return l[l.length - 1]; const t = lim((f - l[i]) / (l[i + 2] - l[i]), 0, 1); return mix(l[i + 1], l[i + 3], t * t * (3 - 2 * t)); }; // valori ai tempi dati, con passaggi dolci
+export const chiave = (f, ...l) => { let i = 0; while (i < l.length - 2 && f > l[i + 2]) i += 2; if (i >= l.length - 2) return l[l.length - 1]; const t = lim((f - l[i]) / (l[i + 2] - l[i]), 0, 1); return mix(l[i + 1], l[i + 3], t * t * (3 - 2 * t)); }; // valori ai tempi dati, con passaggi dolci
 const mano = (i, x, y, z, w, ton, apre = 0) => { const m = A.m[i]; m.x = x; m.y = y; m.z = z; m.w = w; m.ton = ton; m.apre = apre; };
 function azione(z, g, d) { // riempie A. Le misure sono nello spazio del corpo, in metri prima della scala
   const k = z.scala, s = sin(z.r), c = cos(z.r), qx = (g.x - z.x) / k, qz = (g.z - z.z) / k, bx = lim(c * qx - s * qz, -0.8, 0.8), bz = lim(s * qx + c * qz, 0.35, 3), by = lim((g.y - z.y) / k + 1.38 / k, 0.4, 2.2);
@@ -100,15 +102,14 @@ function azione(z, g, d) { // riempie A. Le misure sono nello spazio del corpo, 
       const p1 = chiave(f, 0, 0, 0.36, 1), p2 = chiave(f, 0.4, 0, 0.58, 1), p3 = chiave(f, 0.7, 0, 1, 1); for (let j = 0; j < 2; j++) { const l = j ? -1 : 1; mano(j, l * mix(mix(0.4, 0.3, p1), 0.16, p2), mix(mix(1.1, 2.02, p1), mix(by * 0.8, 0.95, p3), p2), mix(mix(0.25, -0.06, p1), mix(fz + 0.05, 0.3, p3), p2) + sin(p2 * Math.PI) * 0.26, w, 1, 0.1); }
       A.chino = w * chiave(f, 0, 0, 0.38, -0.36, 0.58, 0.58, 0.72, 0.52, 1, 0.1); A.testa = w * chiave(f, 0, 0, 0.36, -0.2, 0.58, -0.12, 1, 0); A.bocca = w * chiave(f, 0, 0.1, 0.3, 0.5, 0.75, 0.45, 1, 0.12); A.bacino = w * chiave(f, 0, 0, 0.36, 0, 0.58, 0.14, 1, 0); A.avanti = w * chiave(f, 0, 0, 0.36, -0.08, 0.58, 0.14, 1, 0);
     } else if (nome === 'sputo') { A.chino = w * chiave(f, 0, 0, 0.3, -0.26, 0.46, 0.4, 0.7, 0.32, 1, 0); A.testa = w * chiave(f, 0, 0, 0.3, -0.5, 0.45, 0.06, 0.7, -0.05, 1, 0); A.bocca = w * chiave(f, 0, 0.05, 0.34, 0.2, 0.43, 0.6, 0.75, 0.5, 1, 0.1); A.avanti = w * chiave(f, 0, 0, 0.3, -0.05, 0.46, 0.09, 1, 0); for (let j = 0; j < 2; j++) { const l = j ? -1 : 1, p = chiave(f, 0.28, 0, 0.48, 1); mano(j, l * mix(0.3, 0.44, p), mix(1.05, 0.95, p), mix(0.3, -0.12, p), w * 0.7, 0.6, 0.4); }
-    } else if (nome.startsWith('terra')) { const p1 = chiave(f, 0, 0, 0.32, 1), p2 = chiave(f, 0.32, 0, 0.54, 1), p3 = chiave(f, 0.6, 0, 1, 1); mano(i, mix(mix(lato * 0.26, lato * 0.36, p1), mix(bx * 0.5, lato * 0.2, p3), p2), mix(mix(0.12, 0.72, p1), mix(0.42, 0.06, p3), p2), mix(mix(1.1, 0.98, p1), mix(1.5, 1.3, p3), p2), w, 1, 0.5); A.chino = -w * chiave(f, 0, 0.05, 0.34, 0.3, 0.56, 0.14, 1, 0); A.testa = -w * chiave(f, 0, 0.1, 0.34, 0.34, 0.6, 0.12, 1, 0.1); A.bocca = w * chiave(f, 0, 0.1, 0.4, 0.55, 0.56, 0.5, 0.64, 0.05, 1, 0.2); A.torce = w * lato * chiave(f, 0, 0, 0.34, 0.2, 0.56, -0.24, 1, 0); A.avanti = w * chiave(f, 0, 0, 0.34, -0.05, 0.54, 0.16, 1, 0); }
+    } else if (nome.startsWith('terra')) { const p1 = chiave(f, 0, 0, 0.32, 1), p2 = chiave(f, 0.32, 0, 0.54, 1), p3 = chiave(f, 0.6, 0, 1, 1); mano(i, mix(mix(lato * 0.26, lato * 0.3, p1), mix(bx * 0.5, lato * 0.2, p3), p2), mix(mix(0.05, 0.62, p1), mix(0.35, 0.05, p3), p2), mix(mix(0.42, 0.35, p1), mix(0.72, 0.5, p3), p2), w, 1, 0.5); A.chino = -w * chiave(f, 0, 0.05, 0.34, 0.3, 0.56, 0.14, 1, 0); A.testa = -w * chiave(f, 0, 0.1, 0.34, 0.34, 0.6, 0.12, 1, 0.1); A.bocca = w * chiave(f, 0, 0.1, 0.4, 0.55, 0.56, 0.5, 0.64, 0.05, 1, 0.2); A.torce = w * lato * chiave(f, 0, 0, 0.34, 0.2, 0.56, -0.24, 1, 0); A.avanti = w * chiave(f, 0, 0, 0.34, -0.05, 0.54, 0.16, 1, 0); }
   }
   if (z.stato === 'esce' && !z.terra) { // prima le mani cercano l'aria, poi si puntano a terra, tirano fuori il petto e infine le gambe
     const f = min(1, z.t / z.durEsce), su = chiave(f, 0, -1.92, 0.14, -1.62, 0.32, -1.5, 0.46, -1.12, 0.58, -1.02, 0.74, -0.52, 0.86, -0.4, 1, 0), punta = ss(0.24, 0.38, f), via = ss(0.8, 0.98, f), sm = onda(z.m.t * 5) * 0.05; A.giu = su; A.gambe = ss(0.6, 0.78, f); A.chino = chiave(f, 0, -0.1, 0.3, 0, 0.46, 0.55, 0.62, 0.42, 0.78, 0.72, 1, 0); A.testa = chiave(f, 0, -0.5, 0.34, -0.35, 0.6, -0.55, 0.8, -0.4, 1, 0); A.torce = 0.2 * sin(f * 11) * (1 - via); A.bocca = 0.3 * (1 - via);
     for (let j = 0; j < 2; j++) { const l = j ? -1 : 1, q = j === (z.seme * 5 & 1) ? 0.07 : 0, p = ss(0.24 + q, 0.38 + q, f); mano(j, l * mix(0.2 + sm, 0.36, p), mix(1.98 + sm * 2, 0.05 - su, p), mix(0.12 - sm, 0.4, p), 1 - ss(0.78 + q, 0.95, f), 0.85, mix(0.5, 1, p)); } A.su[z.seme * 5 & 1] = 0.16 * sin(ss(0.72, 0.98, f) * Math.PI) * (punta ? 1 : 0);
   }
-  if (z.stato === 'esce' && z.terra) { const f = min(1, z.t / z.durEsce); A.giu = -0.6 * (1 - f) * (1 - f); }
-  if (z.stato === 'scavalca') { // le mani si appoggiano sull'ostacolo, le gambe passano una alla volta
-    const f = min(1, z.t / z.dur), w1 = ss(0, 0.16, f) * (1 - ss(0.6, 0.86, f)), h = (z.sy + z.presa - z.y) / k, av = lim(mix(0.55, -0.35, f), -0.3, 0.6); for (let j = 0; j < 2; j++) mano(j, (j ? -1 : 1) * 0.27, max(0.35, h), z.terra ? 0.5 : av, w1, 0.85, 1); A.su[0] = 0.5 * ss(0.1, 0.36, f) * (1 - ss(0.58, 0.84, f)); A.su[1] = 0.5 * ss(0.3, 0.55, f) * (1 - ss(0.76, 0.98, f)); A.gambe = 0;
+  if (z.stato === 'scavalca' && !z.terra) { // le mani si appoggiano sull'ostacolo, le gambe passano una alla volta
+    const f = min(1, z.t / z.dur), w1 = ss(0, 0.16, f) * (1 - ss(0.6, 0.86, f)), h = (z.sy + z.presa - z.y) / k, av = lim(mix(0.55, -0.35, f), -0.3, 0.6); for (let j = 0; j < 2; j++) mano(j, (j ? -1 : 1) * 0.27, max(0.35, h), av, w1, 0.85, 1); A.su[0] = 0.5 * ss(0.1, 0.36, f) * (1 - ss(0.58, 0.84, f)); A.su[1] = 0.5 * ss(0.3, 0.55, f) * (1 - ss(0.76, 0.98, f)); A.gambe = 0;
   }
 }
 
@@ -123,7 +124,7 @@ export function atteggia(z, C, gs, pg, c, bs, br, O, P, dt, v, g, d, F) {
   for (let i = 0; i < 2; i++) { const b = m.braccia[i], vuole = !terra && g.vivo && z.stato === 'insegue' && z.vista !== false && !(z.stordito > 0) ? ss(b.zona, b.zona * 0.45, d) * (0.72 + 0.28 * onda(t * 1.9 + b.s)) : 0; m.al[i] += (vuole - m.al[i]) * min(1, dt * (vuole > m.al[i] ? 2.6 : 1.8)); }
   // il passo sposta il peso da un piede all'altro
   const fp = (z.fase - (c.sx ?? 0.25)) * TAU, mosso = terra ? 0 : (1 - (z.quieto || 0)), dondola = -m.ondeggia * (cos(fp) * mosso + 0.55 * onda(t * 1.15) * (1 - mosso)), len = 0.06 * onda(t * 0.9 + z.seme) + agita * 0.12 * onda(t * 17), alza = (m.al[0] + m.al[1]) * 0.5, tw = (m.al[1] - m.al[0]) * 0.16;
-  if (terra) { if (m.crolla > 0) { A.chino += 0.5 * m.crolla; for (const a of [13, 16]) { asse(Q1, 1, 0, 0, -0.5 * m.crolla); pm(gs, a, Q1); asse(Q1, 1, 0, 0, 0.95 * m.crolla); pm(gs, a + 1, Q1); pm(gs, a + 2, Q1); } } eulero(Q1, A.chino, A.torce + 0.06 * onda(t * 1.7), 0.1 * onda(t * 1.1)); pm(gs, 2, Q1); eulero(Q1, A.chino * 1.2 + z.gx * 0.55, z.gy * 0.35 + m.volta * 0.5, m.storta * 0.4); pm(gs, 3, Q1); eulero(Q1, A.testa + z.gx * 0.95, z.gy * 0.8 + m.volta, m.storta * 0.8 + 0.12 * onda(t * 2.3)); pm(gs, 4, Q1); }
+  if (terra) distendi(z, gs, pg, A, dt, d, g, F, vicino);
   else {
     const go = m.gobba * (1 - 0.4 * alza) + len * 0.6, to = m.torce * (1 - 0.5 * alza) + A.torce + tw + m.tuffo, st = m.spalla + dondola + A.storto, ch = A.chino + (z.inclina || 0) * 0.55;
     eulero(Q1, ch * 0.3 + (z.inclina || 0) * 0.25, A.torce * 0.3, -dondola * 0.25); pm(gs, 0, Q1); eulero(Q1, go * 0.45 + ch * 0.6, to * 0.45, st * 0.5); pm(gs, 1, Q1); eulero(Q1, go + ch, to, st); pm(gs, 2, Q1);
@@ -148,19 +149,18 @@ export function atteggia(z, C, gs, pg, c, bs, br, O, P, dt, v, g, d, F) {
   }
   // mandibola: pende, si apre nei versi, sbatte quando morde
   const apre = m.mandibola + 0.07 * alza + 0.03 * onda(t * 1.6) + min(0.5, (z.bocca || 0) * 0.52) * (0.85 + 0.15 * sin(t * 21)) + A.bocca + fuoco * 0.25; if (vicino) { const k_ = 520; m.vBo = (m.vBo + dt * k_ * (apre - m.bo)) / (1 + dt * 17 + dt * dt * k_); m.bo = lim(m.bo + m.vBo * dt, 0, 0.62); } else m.bo = min(apre, 0.6); asse(Q1, 1, 0, 0, m.bo); mq(O, 20, O, 16, Q1, 0);
-  if (!terra || A.m[0].w > 0 || A.m[1].w > 0) for (let i = 0; i < 2; i++) braccio(z, m, i, gs, br, O, P, dt, vicino, nuovo, base, corpo, g, d, fuoco, terra);
-  if (!terra) gambe(z, m, c, O, P, dt, vicino, nuovo, cs, sn, F, d); m.vive = vicino; return A.giu;
+  if (!terra) { for (let i = 0; i < 2; i++) braccio(z, m, i, gs, br, O, P, dt, vicino, nuovo, base, corpo, g, d, fuoco); gambe(z, m, c, O, P, dt, vicino, nuovo, cs, sn, F, d); } else if (vicino) arti(z, gs, O, P, A, dt, F); m.vive = vicino; return A.giu;
 }
-const SCHIENA = [[1, 0.45], [2, 1], [5, 1], [9, 1], [3, 0.6], [4, 0.35]], ango = (a) => a - TAU * Math.round(a / TAU);
+const SCHIENA = [[1, 0.45], [2, 1], [5, 1], [9, 1], [3, 0.6], [4, 0.35]];
+export const ango = (a) => a - TAU * Math.round(a / TAU);
 
 // ---------------------------------------------------------------- un braccio: verso dove va, la molla, le ossa
-function braccio(z, m, i, gs, br, O, P, dt, vicino, nuovo, base, corpo, g, d, fuoco, terra) {
+function braccio(z, m, i, gs, br, O, P, dt, vicino, nuovo, base, corpo, g, d, fuoco) {
   const s = i ? -1 : 1, a = i ? 11 : 7, s4 = (i ? 10 : 6) * 4, b = m.braccia[i], V_ = z.v, k = z.scala, t = m.t, Lu = lungo(V_, a + 1), Lf = lungo(V_, a + 2), at = A.m[i], w = at.w, al = m.al[i] * (1 - w); if (z.persi & (1 << a)) return; S0[0] = P[a * 3]; S0[1] = P[a * 3 + 1]; S0[2] = P[a * 3 + 2];
-  if (terra && !w) return; // chi striscia usa le braccia registrate, tranne quando colpisce
   // a riposo: pende dalla spalla, un poco avanti, con il gomito piegato quanto vuole il suo carattere
   const corre = z.tipo === 'corridore' ? min(1, z.v0 / 3) : 0, av = b.avanti + 0.09 * onda(t * 0.7 + b.s) + corre * 0.34 * sin((z.fase + (i ? 0.5 : 0)) * TAU), fu = b.fuori + 0.04 * onda(t * 0.9 + b.s) + corre * 0.12 + fuoco * 0.7, go = b.gomito + 0.1 * onda(t * 1.1 + b.s) + corre * 0.35 + fuoco * 0.6 * onda(t * 9 + b.s); DU[0] = s * sin(fu); DU[1] = -cos(fu) * cos(av); DU[2] = cos(fu) * sin(av); FL[0] = -s * 0.32; FL[1] = 0; FL[2] = 1; perp(FL, DU); for (let e = 0; e < 3; e++) DF[e] = DU[e] * cos(go) + FL[e] * sin(go);
-  let polso = b.polso, gira = b.gira, ton = b.ton + corre * 0.12 + fuoco * 0.3; if (terra) { gv(DU, 0, gs, s4, s, 0, 0); gv(DF, 0, gs, s4 + 4, s, 0, 0); unita(DU); unita(DF); ton = 0.9; }
-  else if (br > 0) { gv(DM, 0, gs, s4, s, 0, 0); unita(DM); for (let e = 0; e < 3; e++) DU[e] = mix(DU[e], DM[e], br); unita(DU); gv(DM, 0, gs, s4 + 4, s, 0, 0); unita(DM); for (let e = 0; e < 3; e++) DF[e] = mix(DF[e], DM[e], br * 0.8); unita(DF); ton = max(ton, 0.22 * br); }
+  let polso = b.polso, gira = b.gira, ton = b.ton + corre * 0.12 + fuoco * 0.3;
+  if (br > 0) { gv(DM, 0, gs, s4, s, 0, 0); unita(DM); for (let e = 0; e < 3; e++) DU[e] = mix(DU[e], DM[e], br); unita(DU); gv(DM, 0, gs, s4 + 4, s, 0, 0); unita(DM); for (let e = 0; e < 3; e++) DF[e] = mix(DF[e], DM[e], br * 0.8); unita(DF); ton = max(ton, 0.22 * br); }
   // verso la preda, e verso il punto che chiede l'azione
   if (al > 0.004) { const sr = sin(z.r), cr = cos(z.r), qx = (g.x - z.x) / k, qz = (g.z - z.z) / k, al2 = al * al * (3 - 2 * al), tx = lim(cr * qx - sr * qz, -0.9, 0.9) * 0.6 + s * (0.15 + 0.07 * onda(t * 1.7 + b.s)), tz = 1.2, ty = lim((g.y - z.y) / k + 1.3 / k, 0.5, 2) + 0.12 * onda(t * 1.4 + b.s * 2), q = (Lu + Lf) * (0.8 + 0.12 * onda(t * 2.3 + b.s)); DM[0] = tx - S0[0]; DM[1] = ty - S0[1]; DM[2] = tz - S0[2]; unita(DM); piega(DM, q, Lu, Lf, s, al2); polso = mix(polso, -0.3, al2); gira = mix(gira, 0.25, al2); ton = mix(ton, 0.42, al2); }
   if (w > 0) { DM[0] = at.x - S0[0]; DM[1] = at.y - S0[1]; DM[2] = at.z - S0[2]; const q = unita(DM); piega(DM, q, Lu, Lf, s, w); polso = mix(polso, -0.55 * at.apre, w); gira = mix(gira, 0.2, w); ton = mix(ton, at.ton, w); }
@@ -168,7 +168,7 @@ function braccio(z, m, i, gs, br, O, P, dt, vicino, nuovo, base, corpo, g, d, fu
     const e = 2 + i * 2, o = e * 3, p = m.p, n = o + 3; base(B1, S0[0], S0[1], S0[2]); base(B2, S0[0] + DU[0] * Lu, S0[1] + DU[1] * Lu, S0[2] + DU[2] * Lu); const lu = Lu * k, lf = Lf * k; HH.set(B2); base(PA, S0[0] + DU[0] * Lu + DF[0] * Lf, S0[1] + DU[1] * Lu + DF[1] * Lf, S0[2] + DU[2] * Lu + DF[2] * Lf); if (nuovo || hypot(p[o] - B1[0], p[o + 1] - B1[1], p[o + 2] - B1[2]) > lu * 3) { p.set(B2, o); m.q.set(B2, o); p.set(PA, n); m.q.set(PA, n); for (let c = o; c < o + 6; c++) m.v[c] = 0; }
     const t2 = ton * ton, r = mix(16, 640, t2), c = mix(1.7, 30, t2), pe = 9.8 * (1 - min(1, ton * 1.7)); massa(m, e, HH[0], HH[1], HH[2], r, c, pe, dt); massa(m, e + 1, PA[0], PA[1], PA[2], r * 0.8, c * 0.85, pe, dt);
     for (let h = 0; h < 2; h++) { sfera(p, o, B1[0], B1[1], B1[2], lu); const x = p[n] - p[o], y = p[n + 1] - p[o + 1], u = p[n + 2] - p[o + 2], l = hypot(x, y, u) || 1e-4, q = (l - lf) / l; p[o] += x * q * 0.3; p[o + 1] += y * q * 0.3; p[o + 2] += u * q * 0.3; p[n] -= x * q * 0.7; p[n + 1] -= y * q * 0.7; p[n + 2] -= u * q * 0.7; }
-    if (!terra) { const rt = TRONCO[z.iv] * k; base(B2, P[0], P[1] - 0.06, P[2]); base(HH, P[6], P[7] + 0.02, P[8]); fuori(p, o, B2, HH, rt + 0.045); fuori(p, n, B2, HH, rt + 0.05); base(B2, P[(i ? 17 : 14) * 3], P[(i ? 17 : 14) * 3 + 1], P[(i ? 17 : 14) * 3 + 2]); base(HH, P[(i ? 18 : 15) * 3], P[(i ? 18 : 15) * 3 + 1], P[(i ? 18 : 15) * 3 + 2]); fuori(p, n, B2, HH, rt * 0.62 + 0.03); }
+    { const rt = TRONCO[z.iv] * k; base(B2, P[0], P[1] - 0.06, P[2]); base(HH, P[6], P[7] + 0.02, P[8]); fuori(p, o, B2, HH, rt + 0.045); fuori(p, n, B2, HH, rt + 0.05); base(B2, P[(i ? 17 : 14) * 3], P[(i ? 17 : 14) * 3 + 1], P[(i ? 17 : 14) * 3 + 2]); base(HH, P[(i ? 18 : 15) * 3], P[(i ? 18 : 15) * 3 + 1], P[(i ? 18 : 15) * 3 + 2]); fuori(p, n, B2, HH, rt * 0.62 + 0.03); }
     sfera(p, o, B1[0], B1[1], B1[2], lu); // il gomito non si piega al contrario
     FL[0] = DF[0]; FL[1] = DF[1]; FL[2] = DF[2]; if (perp(FL, DU) < 0.05) { FL[0] = -s * 0.32; FL[1] = 0; FL[2] = 1; } corpo(DU, p[o] - B1[0], p[o + 1] - B1[1], p[o + 2] - B1[2]); unita(DU); if (perp(FL, DU) < 0.05) { FL[0] = 0; FL[1] = 0; FL[2] = 1; perp(FL, DU); } corpo(DF, p[n] - p[o], p[n + 1] - p[o + 1], p[n + 2] - p[o + 2]); unita(DF); gomito(m, i, nuovo, dt);
     const sr = sin(z.r), cr = cos(z.r); p[n] = p[o] + (cr * DF[0] + sr * DF[2]) * lf; p[n + 1] = p[o + 1] + DF[1] * lf; p[n + 2] = p[o + 2] + (cr * DF[2] - sr * DF[0]) * lf; fine(m, e, dt); fine(m, e + 1, dt);
@@ -211,6 +211,6 @@ export function specchia(C, da, a) { // lo stesso movimento con destra e sinistr
   const c = C.clip[da]; if (!c || C.clip[a]) return; const o = C.moto.length, n = new Int16Array(o + c.n * 79); n.set(C.moto); for (let f = 0; f < c.n; f++) { const s = c.inizio + f * 79, d = o + f * 79; for (let b = 0; b < 19; b++) { const e = b < 5 ? b : b < 9 ? b + 4 : b < 13 ? b - 4 : b < 16 ? b + 3 : b - 3, p = s + e * 4, q = d + b * 4; n[q] = C.moto[p]; n[q + 1] = -C.moto[p + 1]; n[q + 2] = -C.moto[p + 2]; n[q + 3] = C.moto[p + 3]; } n[d + 76] = -C.moto[s + 76]; n[d + 77] = C.moto[s + 77]; n[d + 78] = C.moto[s + 78]; } C.moto = n; C.clip[a] = { ...c, nome: a, inizio: o };
 }
 export function appoggiPiedi(C) { // in quali fotogrammi ogni piede sta a terra, e quando il peso passa a sinistra
-  const v = C.corpi[0], O = new Float32Array(80), P = new Float32Array(60); for (const c of Object.values(C.clip)) { if (c.nome.startsWith('striscia')) continue; const y = new Float32Array(c.n * 2), z = new Float32Array(c.n * 2); let my = [9, 9]; for (let f = 0; f < c.n; f++) { C.leggi(c, f / c.n, C.gs, C.pg); C.fk(v, C.gs, C.pg, O, P, 0); for (let i = 0; i < 2; i++) { const b = (i ? 19 : 16) * 3; y[f * 2 + i] = P[b + 1]; z[f * 2 + i] = P[b + 2]; my[i] = min(my[i], P[b + 1]); } }
+  const v = C.corpi[0], O = new Float32Array(80), P = new Float32Array(60); for (const c of Object.values(C.clip)) { if (c.base) continue; const y = new Float32Array(c.n * 2), z = new Float32Array(c.n * 2); let my = [9, 9]; for (let f = 0; f < c.n; f++) { C.leggi(c, f / c.n, C.gs, C.pg); C.fk(v, C.gs, C.pg, O, P, 0); for (let i = 0; i < 2; i++) { const b = (i ? 19 : 16) * 3; y[f * 2 + i] = P[b + 1]; z[f * 2 + i] = P[b + 2]; my[i] = min(my[i], P[b + 1]); } }
     c.tocca = new Uint8Array(c.n * 2); let sx = 0, sy = 0; for (let i = 0; i < 2; i++) for (let f = 0; f < c.n; f++) { const a = (f + c.n - 1) % c.n, b = (f + 1) % c.n, ve = (z[b * 2 + i] - z[a * 2 + i]) * 15 + c.vel * v.k, su = y[f * 2 + i] - my[i]; if (su < 0.05 && abs(ve) < 0.16 + c.vel * 0.42) { c.tocca[f * 2 + i] = 1; const g = f / c.n * TAU, q = i ? -1 : 1; sx += cos(g) * q; sy += sin(g) * q; } } c.sx = Math.atan2(sy, sx) / TAU; }
 }
