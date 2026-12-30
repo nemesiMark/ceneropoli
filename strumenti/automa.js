@@ -22,8 +22,8 @@ export class Automa {
       if (this.tVisto > this.reazione && inMira) { if (l.d(l.scelta).tipo === 'mischia') { if (m.d < 2) { com.sin = com.clicS = true; } } else if (m.d < (l.scelta === 'pompa' ? 14 : l.scelta === 'fiamme' ? 9 : l.scelta === 'pistola' ? 28 : 45)) { com.des = m.d > 12; com.sin = true; if (l.tSparo > Math.max(0.17, l.d(l.scelta).ritmo)) com.clicS = true; } }
       if (this.bombe && vicini >= 5 && m.d > 6 && (this.tBomba -= dt) < 0 && l.ordigni.granata > 0 && !mano.az) { l.ordigno = 'granata'; this.tasto('KeyG'); this.tBomba = 3; }
     } else if (l.scelta !== l.lama) { const a = l.arma, d = l.d(l.scelta); if (a.colpi < d.colpi * 0.7 && l.mun[d.mun] > 0 && !l.ric) this.tasto('KeyR'); }
-    // con la sola arma da mischia va incontro al più vicino; se no si allontana da chi è troppo vicino, di lato e indietro
-    if (this.muove && l.scelta === l.lama) { if (m && m.d > 1.5) this.tieni('KeyW', true); }
+    // con un'arma da mischia in mano va incontro al più vicino; se no si allontana da chi è troppo vicino, di lato e indietro
+    if (this.muove && l.d(l.scelta).tipo === 'mischia') { if (m && m.d > 1.5) this.tieni('KeyW', true); }
     else if (this.muove && (mx || mz)) { const L = Math.hypot(mx, mz) || 1; mx /= L; mz /= L; const sr = Math.sin(g.r), cr = Math.cos(g.r), av = -mx * sr - mz * cr, la = mx * cr - mz * sr; if ((this.tLato -= dt) < 0) { this.tLato = 1.6; const dA = F.raggio(p.x, p.y + 1, p.z, mx, 0, mz, 5, 0.6); this.lato = dA.preso && dA.t < 2.5 ? (Math.random() < 0.5 ? -1 : 1) : 0; } if (av > 0.25) { this.tieni('KeyW', true); } else if (av < -0.25) this.tieni('KeyS', true); const lt = la + this.lato; if (lt > 0.3) this.tieni('KeyD', true); else if (lt < -0.3) this.tieni('KeyA', true); }
   }
   // spende i rottami come farebbe una persona: prima i colpi, poi un'arma nuova, poi i miglioramenti

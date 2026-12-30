@@ -14,7 +14,7 @@ export function matOggetti(taglio, veicolo) {
     side: taglio ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: taglio, uniforms: veicolo ? VEI_U : OGG_U, defines: taglio ? { TAGLIO: 1 } : veicolo ? { VEICOLO: 1 } : {},
     vertexShader: VERT_BASE + 'uniform float uT;' + ROT + VERT + /* glsl */ `
 #ifdef TAGLIO
-  p.xz += sin(uT*1.4 + iP.x*.7 + iP.z)*.05*p.y;
+  p.xz += sin(uT*1.4 + iP.x*.7 + iP.z)*.05*p.y*iX.z;
 #endif
   vP = rot(iQ, p) + iP.xyz; vN = rot(iQ, aN.xyz/127.); vU = aUv; vS = ivec2(int(aN.w + .5), int(iX.x + .5)); vX = iX.yz; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.)); }`,
     fragmentShader: COMUNE + /* glsl */ `uniform sampler2DArray tOA, tOT; uniform vec3 uCol[8]; in vec3 vP, vN; in vec2 vU; flat in ivec2 vS; flat in vec2 vX; out vec4 o;
@@ -45,22 +45,25 @@ export const matOggProf = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3
 
 const CELLA = 16, NC = Math.ceil(S / CELLA), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3();
 export class Oggetti {
-  constructor(M, dati) { // dati: elenco di { bin, info, vei } con lo stesso formato (oggetti di Poly Haven; vei = veicoli, ordigni e difese fatti in Blender)
-    this.M = M; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scVicino = new THREE.Scene(); this.tipi = new Map(); this.celle = Array.from({ length: NC * NC }, () => []); this.R = caso(8); this.matP = matOggetti(false); this.matT = matOggetti(true); this.matV = matOggetti(false, true); this.vers = 0; this.ult = new THREE.Vector3(1e9, 0, 0); this.dirU = new THREE.Vector3(); this.nVis = 0;
+  constructor(M, dati) { // dati: elenco di { bin, info, vei }: oggetti di Poly Haven, mobili (formato corto di strumenti/mobili.mjs), veicoli, ordigni e difese fatti in Blender (vei)
+    this.M = M; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scVicino = new THREE.Scene(); this.tipi = new Map(); this.celle = Array.from({ length: NC * NC }, () => []); this.interni = Array.from({ length: NC * NC }, () => []); this.R = caso(8); this.matP = matOggetti(false); this.matT = matOggetti(true); this.matV = matOggetti(false, true); this.vers = 0; this.ult = new THREE.Vector3(1e9, 0, 0); this.dirU = new THREE.Vector3(); this.nVis = 0;
     for (const { bin, info, vei } of dati) this.carica(bin, info, vei);
     for (const o of M.oggetti) this.aggiungi(o, true); this.statiche();
   }
   carica(bin, info, vei = false) {
-    const nv = info.vertici, D = new DataView(bin), p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), base = info.primoStrato || 0; for (let i = 0; i < nv; i++) { const o = i * 24; p[i * 3] = D.getFloat32(o, true); p[i * 3 + 1] = D.getFloat32(o + 4, true); p[i * 3 + 2] = D.getFloat32(o + 8, true); for (let c = 0; c < 3; c++) n[i * 4 + c] = D.getInt8(o + 12 + c); n[i * 4 + 3] = D.getInt8(o + 15) + base; uv[i * 2] = D.getFloat32(o + 16, true); uv[i * 2 + 1] = D.getFloat32(o + 20, true); }
-    const idx = new Uint32Array(info.indici), src = new Uint16Array(bin, nv * 24, info.indici), aP = new THREE.BufferAttribute(p, 3), aN = new THREE.BufferAttribute(n, 4, false), aUv = new THREE.BufferAttribute(uv, 2), aI = new THREE.BufferAttribute(idx, 1);
-    for (const [nome, o] of Object.entries(info.oggetti)) { const lod = o.lod.map(([iv, , ii, ni]) => { for (let i = 0; i < ni; i++) idx[ii + i] = src[ii + i] + iv; return { inizio: ii, n: ni, strato: n[iv * 4 + 3] }; }); const taglio = !vei && lod[0] && this.tagliato(info, bin, o, n); this.tipi.set(nome, { nome, vei, lod, dim: o.dim, r: Math.hypot(...o.dim) / 2, taglio, attr: { aP, aN, aUv, aI }, tutti: [], vis: lod.map(() => []), mesh: [] }); }
+    const nv = info.vertici, D = new DataView(bin), p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), base = info.primoStrato || 0, passo = info.corto ? 14 : 24;
+    if (info.corto) for (const o of Object.values(info.oggetti)) { const [v0, q] = o.lod[0]; for (let i = v0; i < v0 + q; i++) { // 14 byte: posizione dentro l'ingombro, normale ottaedrica, strato, uv da 0 a 2; i due livelli usano gli stessi vertici
+      const k = i * 14; for (let c = 0; c < 3; c++) p[i * 3 + c] = o.da[c] + D.getUint16(k + c * 2, true) / 65535 * o.dim[c]; let x = D.getInt8(k + 6) / 127, y = D.getInt8(k + 7) / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)]; const l = 127 / (Math.hypot(x, y, z) || 1); n[i * 4] = Math.round(x * l); n[i * 4 + 1] = Math.round(y * l); n[i * 4 + 2] = Math.round(z * l); n[i * 4 + 3] = D.getUint8(k + 8) + base; uv[i * 2] = D.getUint16(k + 10, true) / 32767.5; uv[i * 2 + 1] = D.getUint16(k + 12, true) / 32767.5; } }
+    else for (let i = 0; i < nv; i++) { const o = i * 24; p[i * 3] = D.getFloat32(o, true); p[i * 3 + 1] = D.getFloat32(o + 4, true); p[i * 3 + 2] = D.getFloat32(o + 8, true); for (let c = 0; c < 3; c++) n[i * 4 + c] = D.getInt8(o + 12 + c); n[i * 4 + 3] = D.getInt8(o + 15) + base; uv[i * 2] = D.getFloat32(o + 16, true); uv[i * 2 + 1] = D.getFloat32(o + 20, true); }
+    const idx = new Uint32Array(info.indici), src = new Uint16Array(bin, nv * passo, info.indici), aP = new THREE.BufferAttribute(p, 3), aN = new THREE.BufferAttribute(n, 4, false), aUv = new THREE.BufferAttribute(uv, 2), aI = new THREE.BufferAttribute(idx, 1);
+    for (const [nome, o] of Object.entries(info.oggetti)) { const lod = o.lod.map(([iv, , ii, ni]) => { for (let i = 0; i < ni; i++) idx[ii + i] = src[ii + i] + iv; return { inizio: ii, n: ni, strato: n[iv * 4 + 3] }; }); const taglio = !vei && lod[0] && this.tagliato(info, bin, o, n); const da = o.da || [-o.dim[0] / 2, 0, -o.dim[2] / 2]; this.tipi.set(nome, { nome, vei, lod, dim: o.dim, cen: da.map((a, c) => a + o.dim[c] / 2), vento: info.corto ? o.v || 0 : 1, r: Math.hypot(...o.dim) / 2, taglio, attr: { aP, aN, aUv, aI }, tutti: [], vis: lod.map(() => []), mesh: [] }); }
   }
   tagliato(info, bin, o, n) { const [iv, nv] = o.lod[0]; for (let i = iv; i < iv + nv; i++) if (info.strati[n[i * 4 + 3] - (info.primoStrato || 0)]?.a) return true; return false; }
   aggiungi(o, subito) {
-    const t = this.tipi.get(o.t); if (!t) return null; Q.setFromEuler(E.set(o.ix || 0, o.r || 0, o.iz || 0, 'YXZ')); const i = { o, t, d: new Float32Array([o.x, o.y, o.z, o.s || 1, Q.x, Q.y, Q.z, Q.w, o.tinta || 0, this.R(), 0, 0]), r: t.r * (o.s || 1), y: o.y + t.dim[1] * (o.s || 1) / 2, dentro: o.f >= 0 && !!this.M.edDi[Math.floor(o.z) * S + Math.floor(o.x)] }; o.ist = i; t.tutti.push(i);
-    const c = Math.min(NC - 1, Math.max(0, Math.floor(o.z / CELLA))) * NC + Math.min(NC - 1, Math.max(0, Math.floor(o.x / CELLA))); this.celle[c].push(i); i.c = c; if (!subito) this.vers++; return i;
+    const t = this.tipi.get(o.t); if (!t) return null; Q.setFromEuler(E.set(o.ix || 0, o.r || 0, o.iz || 0, 'YXZ')); V.set(...t.cen).multiplyScalar(o.s || 1).applyQuaternion(Q); const ed = o.f >= 0 ? this.M.edDi[Math.floor(o.z) * S + Math.floor(o.x)] : 0, i = { o, t, d: new Float32Array([o.x, o.y, o.z, o.s || 1, Q.x, Q.y, Q.z, Q.w, o.tinta || 0, this.R(), t.vento, 0]), r: t.r * (o.s || 1), x: o.x + V.x, y: o.y + V.y, z: o.z + V.z, ed, f: o.f, dentro: !!ed }; o.ist = i; t.tutti.push(i);
+    const c = Math.min(NC - 1, Math.max(0, Math.floor(i.z / CELLA))) * NC + Math.min(NC - 1, Math.max(0, Math.floor(i.x / CELLA))); i.lista = (i.dentro ? this.interni : this.celle)[c]; i.lista.push(i); if (!subito) this.vers++; return i;
   }
-  togli(o) { const i = o.ist; if (!i) return; const l = this.celle[i.c], k = l.indexOf(i); if (k >= 0) l.splice(k, 1); const a = i.t.tutti.indexOf(i); if (a >= 0) i.t.tutti.splice(a, 1); o.ist = null; this.vers++; }
+  togli(o) { const i = o.ist; if (!i) return; const l = i.lista, k = l.indexOf(i); if (k >= 0) l.splice(k, 1); const a = i.t.tutti.indexOf(i); if (a >= 0) i.t.tutti.splice(a, 1); o.ist = null; this.vers++; }
   geo(t, l, buf, conUv = true) { const g = new THREE.InstancedBufferGeometry(); g.boundingSphere = new THREE.Sphere(); g.setAttribute('position', t.attr.aP); if (conUv) { g.setAttribute('aN', t.attr.aN); g.setAttribute('aUv', t.attr.aUv); g.setAttribute('iX', new THREE.InterleavedBufferAttribute(buf, 4, 8)); } g.setIndex(t.attr.aI); g.setAttribute('iP', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iQ', new THREE.InterleavedBufferAttribute(buf, 4, 4)); g.setDrawRange(t.lod[l].inizio, t.lod[l].n); g.instanceCount = 0; return g; }
   mostra(t, l) { // mesh di un tipo e livello, creata alla prima necessità
     const cap = Math.min(4096, t.tutti.length + 90), buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 12), 12, 1); buf.setUsage(THREE.DynamicDrawUsage); const mk = (g, m, dove) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; dove.add(o); return o; };
@@ -72,10 +75,11 @@ export class Oggetti {
   aggiorna(cam, q = 1) { // q: quanto lontano si vedono gli oggetti piccoli
     const p = cam.position; cam.getWorldDirection(V); if (p.distanceToSquared(this.ult) < 1 && V.dot(this.dirU) > 0.9962 && this.vu === this.vers) return; this.ult.copy(p); this.dirU.copy(V); this.vu = this.vers; const dir = this.dirU;
     for (const t of this.tipi.values()) { for (const v of t.vis) v.length = 0; t.om = []; } const semi = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + 0.16)), seno = Math.sqrt(1 - semi * semi); this.nVis = 0;
-    for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
-      const l = this.celle[cz * NC + cx]; if (!l.length) continue; const mx = (cx + 0.5) * CELLA - p.x, mz = (cz + 0.5) * CELLA - p.z, dc = Math.hypot(mx, mz); if (dc > 330) continue; const vic = dc < 34; if (!vic) { const a = mx * dir.x + mz * dir.z; if (a < -20) continue; }
+    const qui = this.M.edDi[Math.floor(p.z) * S + Math.floor(p.x)] || 0, piano = Math.floor((p.y + 0.4) / H); // palazzo e piano di chi guarda: gli altri piani dello stesso palazzo si vedono solo dalle scale e dai buchi
+    for (const elenco of [this.celle, this.interni]) for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+      const l = elenco[cz * NC + cx]; if (!l.length) continue; const mx = (cx + 0.5) * CELLA - p.x, mz = (cz + 0.5) * CELLA - p.z, dc = Math.hypot(mx, mz); if (dc > (elenco === this.interni ? 48 : 330)) continue; const vic = dc < 34; if (!vic) { const a = mx * dir.x + mz * dir.z; if (a < -20) continue; }
       for (const i of l) {
-        const dx = i.d[0] - p.x, dy = i.y - p.y, dz = i.d[2] - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (i.dentro && (d > 36 || Math.abs(dy) > 7.5)) continue; if (d > i.r * 170 * q) continue;
+        const dx = i.x - p.x, dy = i.y - p.y, dz = i.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (i.dentro && (d > 36 || Math.abs(dy) > 7.5 || (i.ed === qui && i.f !== piano && d > 11))) continue; if (d > i.r * 170 * q) continue;
         if (d < 24 && i.r > 0.2 && !i.t.taglio) i.t.om.push(i); if (d > 3 + i.r) { const a = dx * dir.x + dy * dir.y + dz * dir.z, b = Math.sqrt(Math.max(0, d * d - a * a)); if (b * semi - a * seno > i.r) continue; }
         const L = i.t.lod.length; i.t.vis[L < 2 || d < i.r * 15 * q + 3 ? 0 : L < 3 || d < i.r * 40 ? 1 : 2].push(i); this.nVis++;
       }

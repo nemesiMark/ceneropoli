@@ -15,7 +15,7 @@ try {
     else { await pag.evaluate((i) => { const C = window.__C; C.campo(C.ARMI[i].mirino[1]); C.pm(40, { mira: true }); }, id); b = await scatto(id + '2'); await pag.evaluate(() => { const C = window.__C; C.campo(74); C.pm(30); }); await foglio(id, 1, 500, 250, [[a, 540, 400, 900, 450], [b, 270, 330, 900, 450]]); }
     console.log(id, 'fatta');
   }
-  if (che === 'ricarica') for (const id of armi) { // otto momenti della ricarica
+  if (che === 'ricarica') for (const id of armi.filter((a) => !['piede', 'machete', 'katana'].includes(a))) { // otto momenti della ricarica
     await pag.evaluate((i) => window.__C.prendi(i), id); const n = [0.10, 0.16, 0.25, 0.50, 0.60, 0.70, 0.79, 0.90], p = [];
     await pag.evaluate((i) => { const C = window.__C, d = C.dati(i, 1); C.mano.bloccato = true; C.dur = d.aUno ? d.ricarica * 4 : d.ricarica; C.mano.ricarica(d.ricarica, { vuoto: true, aUno: d.aUno }); C.tt = 0; }, id);
     for (const [k, u] of n.entries()) { await pag.evaluate((u) => { const C = window.__C, meta = u * C.dur; const n = Math.max(0, Math.round((meta - C.tt) * 60)); C.pm(n); C.tt += n / 60; }, u); p.push([await scatto(id + 'r' + k), 440, 330, 1000, 500]); }

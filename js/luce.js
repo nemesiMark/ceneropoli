@@ -5,7 +5,7 @@ import { S, H, N2, LIV, B } from './mappa.js';
 export const NL = 14;
 const CHIUDE = new Uint8Array(16); for (const t of [B.MURO, B.SPINA, B.SARACINESCA]) CHIUDE[t] = 1;
 const PASSO = new Float32Array(16); // quanta luce passa da ogni bordo
-PASSO[B.VUOTO] = 1; PASSO[B.PORTA] = 0.72; PASSO[B.FINESTRA] = 0.5; PASSO[B.ARCO] = 0.86; PASSO[B.VETRINA] = 0.74; PASSO[B.ROTTO] = 0.85; PASSO[B.RINGHIERA] = 0.95; PASSO[B.ASSI] = 0.2; PASSO[B.PARAPETTO] = 0.95; PASSO[B.RETE] = 0.95;
+PASSO[B.VUOTO] = 1; PASSO[B.PORTA] = 0.72; PASSO[B.FINESTRA] = 0.5; PASSO[B.ARCO] = 0.86; PASSO[B.VETRINA] = 0.74; PASSO[B.ROTTO] = 0.85; PASSO[B.RINGHIERA] = 0.95; PASSO[B.ASSI] = 0.2; PASSO[B.PARAPETTO] = 0.95; PASSO[B.RETE] = 0.95; PASSO[B.ANTA] = 0.9;
 
 export function creaLuce(M) {
   const { pav, mx, mz, edDi, pieno, stanzaDi, edifici } = M, NT = N2 * NL, W2 = S >> 1, N4 = W2 * W2;

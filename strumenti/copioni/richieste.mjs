@@ -1,6 +1,6 @@
 // File chiesti dal gioco, con il loro peso; file di assets, js e vendor mai chiesti; indirizzi esterni (devono essere zero).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { pronta } from '../prova.mjs';
+import zlib from 'node:zlib'; import { pronta } from '../prova.mjs';
 export const opzioni = { w: 1200, h: 700, q: process.env.QUAL || 'media' };
 export default async ({ pag, vai, dico, errori }) => {
   const radice = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, ''), visti = new Map(); let fase = 'carica', fuori = new Set();
@@ -11,5 +11,6 @@ export default async ({ pag, vai, dico, errori }) => {
   await vai(async () => { const G = __C.G; G.apriNegozio(); const N = G.negozio; for (const e of document.querySelectorAll('[data-voce],[data-id],#negozio button')) { try { e.click(); } catch { /* voce non premibile */ } } await new Promise((f) => setTimeout(f, 900)); }); await new Promise((f) => setTimeout(f, 800));
   const tutti = []; const giro = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) giro(p); else if (f.name !== '.DS_Store') tutti.push('/' + path.relative(radice, p)); } }; for (const d of ['assets', 'js', 'vendor']) giro(path.join(radice, d));
   const peso = (l) => (l.reduce((s, f) => s + (fs.existsSync(radice + f) && fs.statSync(radice + f).isFile() ? fs.statSync(radice + f).size : 0), 0) / 1048576).toFixed(1) + ' MB';
-  const di = (n) => [...visti].filter(([, v]) => v[0] === n).map(([k]) => k); dico('al caricamento', di('carica').length, 'file', peso(di('carica'))); dico('in gioco', di('gioco').length, 'file', peso(di('gioco')), di('gioco').join(' ').slice(0, 900)); const mai = tutti.filter((f) => !visti.has(f)); dico('mai chiesti', mai.length, peso(mai), mai.join(' ').slice(0, 2500)); dico('indirizzi esterni', [...fuori]); dico('risposte non riuscite', [...visti].filter(([, v]) => v[1] >= 400).map(([k, v]) => k + ' ' + v[1]));
+  const inviato = (l) => (l.reduce((s, f) => { const p = radice + f; if (!fs.existsSync(p) || !fs.statSync(p).isFile()) return s; return s + (/\.(webp|jpg|png|woff2)$/.test(f) ? fs.statSync(p).size : zlib.gzipSync(fs.readFileSync(p)).length); }, 0) / 1048576).toFixed(1) + ' MB compressi (così li manda GitHub Pages)';
+  const di = (n) => [...visti].filter(([, v]) => v[0] === n).map(([k]) => k); dico('al caricamento', di('carica').length, 'file', peso(di('carica')), inviato(di('carica'))); dico('in gioco', di('gioco').length, 'file', peso(di('gioco')), inviato(di('gioco')), di('gioco').join(' ').slice(0, 900)); const mai = tutti.filter((f) => !visti.has(f)); dico('mai chiesti', mai.length, peso(mai), mai.join(' ').slice(0, 2500)); dico('indirizzi esterni', [...fuori]); dico('risposte non riuscite', [...visti].filter(([, v]) => v[1] >= 400).map(([k, v]) => k + ' ' + v[1]));
 };

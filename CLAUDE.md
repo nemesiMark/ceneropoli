@@ -11,15 +11,20 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 - Prove automatiche, da `strumenti/` (la prima volta `npm install`: `node_modules` è fuori da git):
   - `node prova-gioco.mjs copioni/<nome>.mjs [cartella uscita]`: Chrome senza finestra. Accende e spegne da sola server e browser. `QUAL=bassa|media|alta` sceglie la qualità. `FIREFOX=<programma>` usa Firefox.
   - `node prova-safari.mjs copioni/<nome>.mjs`: lo stesso nel motore di Safari, senza `pag.mouse` e `pag.keyboard`.
-  - `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`: senza browser. `prova-orda`, `prova-corpi`, `prova-armi`, `prova-effetti`: in Chrome.
+  - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
+  - In Chrome: `prova-orda`, `prova-corpi`, `prova-armi`, `prova-effetti`.
+- Per guardare senza browser, con un disegnatore in puro Node (`vista.mjs`): `guarda-luoghi` (stanze e vie), `guarda-oggetti`, `guarda-corpi` (zombie in movimento), `prova-mani` con il nome di una foto. L'uso è in cima a ogni file. Se la foto di `guarda-luoghi` finisce in `.json`, prepara le stesse viste per Chrome: `node prova.mjs viste.json cartella`.
 - La prima riga di ogni copione dice che cosa controlla. Senza finestra il blocco del puntatore va imitato: vedi `copioni/vero.mjs`.
 - Nell'indirizzo: `?prova=gioco` comanda i fotogrammi da `window.__C` (`js/prove.js`), `?prova=vero` è il gioco normale più `__C`, `q=bassa|media|alta` forza la qualità.
 
 ## Struttura
 - `js/main.js` avvio, `js/gioco.js` stati (menu, gioco, pausa, negozio, fine) e ciclo.
-- Città: `mappa` (dati: 480 × 480 celle da 1 m, 13 livelli da 3,3 m, seme fisso), `geometria`, `citta`, `arredi`, `decoro`, `oggetti`, `misure` (ingombri).
+- Città: `mappa` (dati: 480 × 480 celle da 1 m, 13 livelli da 3,3 m, seme fisso), `geometria`, `citta`, `decoro`, `oggetti`, `misure` e `misure-mobili` (ingombri; il secondo lo scrive `mobili.mjs`).
+- Arredo: `arredi` (strade, veicoli, lampioni, bottino) chiama `stanze` (interni, una stanza alla volta) e `fuori` (spazi aperti, facciate, tetti). Questi file e `mappa` si importano a vicenda: usa i nomi di `mappa` solo dentro le funzioni.
 - Grafica: `motore` (livelli di qualità, risoluzione dinamica), `strati`, `materiali`, `luce`, `ombre`, `ambiente` (momenti del giorno), `post`, `effetti`, `carica`.
-- Azione: `fisica`, `navigazione`, `giocatore`, `comandi`, `mano`, `arsenale` (dati e prezzi), `combattimento`, `zombie`, `corpi`, `ondate`.
+- Azione: `fisica`, `navigazione`, `giocatore`, `comandi`, `arsenale` (dati e prezzi), `combattimento`, `ondate`.
+- Mani: `mano` (movimenti), `dita` (17 ossa), `pezzi` (cartucce e granate calcolate), `assets/armi/prese.json` (impugnature).
+- Zombie: `zombie` (che cosa fanno), `portamento` (come si muove il corpo), `caduta` (corpi che cadono), `corpi` (disegno).
 - Interfaccia: `hud`, `cartina`, `negozio`, `menu`, `salva` (localStorage, chiave `ceneropoli.v1`). Suono: `sintesi` calcola tutti i suoni, `audio` li mette nello spazio.
 - `assets/` file pronti per il gioco. `vendor/three/` copia di Three.js. `strumenti/` script di preparazione e di prova: il gioco online non li usa.
 
@@ -29,15 +34,19 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 - **Prestazioni**: 60 fotogrammi al secondo su MacBook Air M1 a ogni qualità.
 - **Equilibrio**: armi, ordigni e prezzi in `js/arsenale.js`; zombie in `TIPI` di `js/zombie.js`; quantità e premi in `js/ondate.js`. Se cambiano, aggiorna le tabelle del LEGGIMI.
 - **Shader**: mai valori non validi (NaN) e mai `smoothstep` con i bordi al contrario: usa `ss(a, b, x)`.
-- **Orientamento**: `rotation.y = r`; avanti è (−sin r, 0, −cos r); il nord è −z.
+- **Orientamento**: `rotation.y = r`; avanti è (−sin r, 0, −cos r); il nord è −z. I mobili hanno la fronte verso +z del modello.
+- **Impugnature**: se cambia un'arma o la mano, rifai `prese.json` con `node prese.mjs` e guarda il risultato con `prova-mani`.
+- **Mobili affiancati**: `metti` chiede 2 cm liberi attorno a ogni mobile. Per metterne due uno contro l'altro passa `{ m: 0 }`.
 - **Nessun indirizzo esterno**: tutto sta nel repository. Lo controlla `copioni/richieste.mjs`.
 - **Licenze**: solo CC0, CC BY, MIT e OFL. I movimenti di 100STYLE chiedono la citazione: i crediti restano nel menu e nel LEGGIMI.
 
 ## Rifare i modelli
-1. `node scarica.mjs superfici|oggetti|corpi|movimenti` scarica i materiali di partenza in `/tmp/cnp`.
+1. `node scarica.mjs superfici|oggetti|mobili|corpi|movimenti` scarica i materiali di partenza in `/tmp/cnp`.
 2. `superfici.mjs`, `oggetti.mjs` e `movimenti.mjs` preparano i rispettivi file. `oggetti.mjs` svuota `assets/oggetti/` a ogni avvio: non metterci altro.
-3. Armi, mani, veicoli e zombie passano da Blender (`armi.py`, `armi-ph.py`, `mani.py`, `veicoli.py`, `zombie.py`; il comando è in cima a ogni file). Poi `node confeziona.mjs` e `node zombie.mjs`.
-4. Se un modello cambia misura, aggiorna `js/misure.js`.
+3. Armi e veicoli passano da Blender (`armi.py`, `armi-ph.py`, `veicoli.py`; il comando è in cima a ogni file). Poi `node confeziona.mjs`.
+4. Con il solo Node: `mani.mjs` (mani), `prese.mjs` (impugnature), `zombie.mjs` (gli otto corpi; usa `umano`, `stoffa` e i file `zombie-*`), `mobili.mjs` (arredi: circa 250 oggetti; le ricette sono nei file `mobili-*`, le forme in `forme.mjs`).
+5. `node mobili.mjs bozza foto.png colonne nome,nome` mostra una ricetta senza scrivere nella raccolta. `node mobili.mjs` riscrive tutto, misure comprese. Si ferma se un nome esiste già in `assets/oggetti` o `assets/veicoli`.
+6. Se un modello di `assets/oggetti` cambia misura, aggiorna `js/misure.js`.
 
 ## In sospeso
 - Ascoltare i suoni in cuffia e regolare i volumi: finora sono controllati solo con misure.

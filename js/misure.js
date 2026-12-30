@@ -1,5 +1,8 @@
-// Ingombro degli oggetti in metri: larghezza, altezza, profondità (misure dei modelli preparati in strumenti/; se cambia un modello va aggiornato a mano)
+// Ingombro degli oggetti in metri: larghezza, altezza, profondità (misure dei modelli preparati in strumenti/; se cambia un modello va aggiornato a mano).
+// I mobili calcolati hanno anche x, y e z minimi: servono a quelli appesi, a quelli da parete e alle porte. Il loro elenco lo scrive strumenti/mobili.mjs.
+import { MOB } from './misure-mobili.js';
 export const MIS = {
+  ...MOB,
   bidoneBlu:[0.63,0.93,0.64],
   bidone:[0.56,0.88,0.56],
   bidoneFuoco:[0.59,0.86,0.59],

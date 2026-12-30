@@ -39,7 +39,7 @@ export function creaGeometria(M) {
       const y = f * H;
       for (const asse of ['x', 'z']) { // asse 'x': muri su piani x = costante, che corrono lungo z
         const G = asse === 'x' ? mx : mz, [p0, p1, q0, q1] = asse === 'x' ? [e.x0, e.x1, e.z0, e.z1] : [e.z0, e.z1, e.x0, e.x1];
-        const tb = (p, q) => (q < q0 || q >= q1 ? 0 : G[f * N2 + (asse === 'x' ? q * S + p : p * S + q)]);
+        const tb = (p, q) => { if (q < q0 || q >= q1) return 0; const t = G[f * N2 + (asse === 'x' ? q * S + p : p * S + q)]; return t === B.ANTA ? 0 : t; }; // le ante sono oggetti, non muri
         for (let p = p0; p <= p1; p++) {
           const L = (q) => (asse === 'x' ? [lato(f, p - 1, q), lato(f, p, q)] : [lato(f, q, p - 1), lato(f, q, p)]); let q = q0;
           while (q < q1) {

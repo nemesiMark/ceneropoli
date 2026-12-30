@@ -39,6 +39,7 @@ export function creaCitta(M, G) {
   { // segnaletica: strisce consumate
     const f = new Fetta(4096), Y = -0.118, V = ST.asfalto; const riga = (tr, a0, b0, a1, b1) => { const [x0, z0, x1, z1] = tr ? [b0, a0, b1, a1] : [a0, b0, a1, b1]; f.q([x0, Y, z0], [x1, Y, z0], [x1, Y, z1], [x0, Y, z1], [0, 1, 0], V, V, 0, TIPO.SUOLO); };
     for (const [tr, A, Bb] of [[false, M.stradeX, M.stradeZ], [true, M.stradeZ, M.stradeX]]) for (const [a, w] of A) for (let j = 0; j < Bb.length - 1; j++) { const b0 = Bb[j][0] + Bb[j][1], b1 = Bb[j + 1][0], c = a + w / 2; for (let b = b0 + 6; b < b1 - 8; b += 6) riga(tr, c - 0.08, b, c + 0.08, b + 2.6); if (w > 20) for (const o of [-4.4, 4.4]) for (let b = b0 + 6; b < b1 - 8; b += 6) riga(tr, c + o - 0.07, b, c + o + 0.07, b + 2.6); for (const o of [a + 3.45, a + w - 3.55]) riga(tr, o, b0 + 3, o + 0.1, b1 - 3); for (const bb of [b0 - 2.2, b1 - 0.8]) for (let x = a + 3.6; x < a + w - 3.9; x += 1) riga(tr, x, bb, x + 0.5, bb + 3); riga(tr, a + 3.4, b0 + 2, c, b0 + 2.4); riga(tr, c, b1 - 2.4, a + w - 3.4, b1 - 2); }
+    for (const [xa, ya, za, xb, yb, zb, w] of M.righe) { const d = Math.hypot(xb - xa, zb - za) || 1, a = -(zb - za) / d * w / 2, b = (xb - xa) / d * w / 2; f.q([xa + a, ya + 0.002, za + b], [xb + a, yb + 0.002, zb + b], [xb - a, yb + 0.002, zb - b], [xa - a, ya + 0.002, za - b], [0, 1, 0], V, V, 0, TIPO.SUOLO); } // campi da gioco, posti auto, piazzole
     mesh(geo([f]), mVer, false).renderOrder = 3;
   }
   { // oltre il confine: terreno e profilo dei grattacieli, quasi tutto nella nebbia

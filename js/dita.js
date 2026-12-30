@@ -1,0 +1,29 @@
+// Le ossa della mano: dagli angoli delle dita alle rotazioni di diciassette ossa. Lo usano il gioco (mano.js) e lo script che calcola le impugnature.
+// Ossa: 0 avambraccio, 1 mano, poi tre per dito dal pollice (2–4) al mignolo (14–16). Mano destra a riposo: origine nel polso, x = dita, y = dove guarda il palmo, z = verso l'indice.
+// Angoli in radianti, 21 numeri: pollice [piega, apre, gira, piega 2, piega 3], poi per ogni dito [piega, apre, piega 2, piega 3].
+export const NOSSA = 17, NANG = 21, PADRI = [1, -1, 1, 2, 3, 1, 5, 6, 1, 8, 9, 1, 11, 12, 1, 14, 15];
+const per = (o, i, a, j, b, k) => { const x = a[j], y = a[j + 1], z = a[j + 2], w = a[j + 3], X = b[k], Y = b[k + 1], Z = b[k + 2], W = b[k + 3]; o[i] = w * X + x * W + y * Z - z * Y; o[i + 1] = w * Y - x * Z + y * W + z * X; o[i + 2] = w * Z + x * Y - y * X + z * W; o[i + 3] = w * W - x * X - y * Y - z * Z; };
+const gira = (o, i, q, j, x, y, z) => { const a = q[j], b = q[j + 1], c = q[j + 2], w = q[j + 3], u = 2 * (b * z - c * y), v = 2 * (c * x - a * z), s = 2 * (a * y - b * x); o[i] = x + w * u + b * s - c * v; o[i + 1] = y + w * v + c * u - a * s; o[i + 2] = z + w * s + a * v - b * u; };
+const asse = (o, a, t) => { const s = Math.sin(t / 2); o[0] = a[0] * s; o[1] = a[1] * s; o[2] = a[2] * s; o[3] = Math.cos(t / 2); }, cro = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], uni = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
+export function assi(J) { // J: giunti a riposo, tre numeri per osso, più la punta di ogni dito. Restituisce per ogni osso gli assi di piega, apertura e giro
+  const g = (b) => [J[b * 3], J[b * 3 + 1], J[b * 3 + 2]], out = []; for (let k = 0; k < 5; k++) { const a = g(2 + k * 3), b = g(3 + k * 3), d = uni([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), lat = uni(cro(d, k ? [0, 1, 0] : [0, 0.55, -0.83])); out.push({ lat, apre: uni(cro(lat, d)), d }); } return out;
+}
+const A = new Float32Array(4), B = new Float32Array(4), C = new Float32Array(4);
+export function articola(R, a, Q, P) { // R: { J, assi }. Scrive in Q (17 × 4) e P (17 × 3) le rotazioni e i giunti rispetto alla mano. L'avambraccio resta a riposo
+  const J = R.J; for (const b of [0, 1]) { Q[b * 4] = Q[b * 4 + 1] = Q[b * 4 + 2] = 0; Q[b * 4 + 3] = 1; P[b * 3] = J[b * 3]; P[b * 3 + 1] = J[b * 3 + 1]; P[b * 3 + 2] = J[b * 3 + 2]; }
+  for (let k = 0; k < 5; k++) { const s = R.assi[k], i = k ? 1 + k * 4 : 0, b = 2 + k * 3; asse(A, s.lat, a[i]); asse(B, s.apre, k ? -a[i + 1] : a[i + 1]); per(C, 0, B, 0, A, 0); if (!k) { asse(B, s.d, a[2]); per(A, 0, C, 0, B, 0); C.set(A); } Q.set(C, b * 4); P[b * 3] = J[b * 3]; P[b * 3 + 1] = J[b * 3 + 1]; P[b * 3 + 2] = J[b * 3 + 2];
+    for (let f = 1; f < 3; f++) { const c = b + f, p = c - 1; asse(A, s.lat, a[i + f + (k ? 1 : 2)]); per(Q, c * 4, Q, p * 4, A, 0); gira(P, c * 3, Q, p * 4, J[c * 3] - J[p * 3], J[c * 3 + 1] - J[p * 3 + 1], J[c * 3 + 2] - J[p * 3 + 2]); P[c * 3] += P[p * 3]; P[c * 3 + 1] += P[p * 3 + 1]; P[c * 3 + 2] += P[p * 3 + 2]; } }
+}
+const T = new Float32Array(3);
+export function duali(R, Q, P, D) { // doppi quaternioni per lo shader: 8 numeri per osso
+  const J = R.J; for (let b = 0; b < NOSSA; b++) { const q = b * 4, o = b * 8; gira(T, 0, Q, q, -J[b * 3], -J[b * 3 + 1], -J[b * 3 + 2]); const x = T[0] + P[b * 3], y = T[1] + P[b * 3 + 1], z = T[2] + P[b * 3 + 2], a = Q[q], c = Q[q + 1], d = Q[q + 2], w = Q[q + 3]; D[o] = a; D[o + 1] = c; D[o + 2] = d; D[o + 3] = w; D[o + 4] = 0.5 * (x * w + y * d - z * c); D[o + 5] = 0.5 * (y * w + z * a - x * d); D[o + 6] = 0.5 * (z * w + x * c - y * a); D[o + 7] = -0.5 * (x * a + y * c + z * d); } return D;
+}
+export function deforma(D, x, y, z, os, pe, i, o, j, dir) { // un vertice con quattro ossa, come lo fa lo shader; dir: è una direzione
+  let a = 0, b = 0, c = 0, w = 0, e = 0, f = 0, g = 0, h = 0; const p0 = os[i] * 8; for (let k = 0; k < 4; k++) { let s = pe[i + k]; if (!s) continue; const q = os[i + k] * 8; if (D[p0] * D[q] + D[p0 + 1] * D[q + 1] + D[p0 + 2] * D[q + 2] + D[p0 + 3] * D[q + 3] < 0) s = -s; a += D[q] * s; b += D[q + 1] * s; c += D[q + 2] * s; w += D[q + 3] * s; e += D[q + 4] * s; f += D[q + 5] * s; g += D[q + 6] * s; h += D[q + 7] * s; }
+  const l = 1 / Math.hypot(a, b, c, w); a *= l; b *= l; c *= l; w *= l; const u = 2 * (b * z - c * y), v = 2 * (c * x - a * z), s = 2 * (a * y - b * x); o[j] = x + w * u + b * s - c * v; o[j + 1] = y + w * v + c * u - a * s; o[j + 2] = z + w * s + a * v - b * u; if (dir) return; e *= l; f *= l; g *= l; h *= l; o[j] += 2 * (w * e - h * a + b * g - c * f); o[j + 1] += 2 * (w * f - h * b + c * e - a * g); o[j + 2] += 2 * (w * g - h * c + a * f - b * e);
+}
+const SPALLE = { 1: [0.24, -0.20, 0.25], [-1]: [-0.17, -0.22, -0.10] }, BRACCIO = 0.30, AVAMBRACCIO = 0.272; // nello spazio della camera: x destra, y alto, z indietro
+export function gomito(o, lato, x, y, z, V) { // dal polso al gomito, che sta in basso e in fuori: lato 1 destra, −1 sinistra. V: verso in cui l'avambraccio continuerebbe dritto dalla mano; il gomito gli va incontro, girando attorno alla linea tra spalla e polso
+  const S = SPALLE[lato]; let dx = x - S[0], dy = y - S[1], dz = z - S[2]; const l = Math.max(0.05, Math.hypot(dx, dy, dz)); dx /= l; dy /= l; dz /= l; const d = Math.min(l, (BRACCIO + AVAMBRACCIO) * 0.985), a = (AVAMBRACCIO * AVAMBRACCIO - BRACCIO * BRACCIO + d * d) / (2 * d), h = Math.sqrt(Math.max(0, AVAMBRACCIO * AVAMBRACCIO - a * a));
+  let px = 0.52 * lato, py = -0.846, pz = 0.10; if (V) { px += V.x * 2.5; py = Math.min(-0.3, py + V.y * 2.5); pz += V.z * 2.5; } const k = px * dx + py * dy + pz * dz; px -= k * dx; py -= k * dy; pz -= k * dz; const m = Math.hypot(px, py, pz) || 1; o[0] = x - dx * a + px / m * h; o[1] = y - dy * a + py / m * h; o[2] = z - dz * a + pz / m * h; return o;
+}

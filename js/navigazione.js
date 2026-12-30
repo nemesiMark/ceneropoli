@@ -50,5 +50,10 @@ export function creaNavigazione(M) {
     for (const [a, e] of [[0, 2], [0, 3], [1, 2], [1, 3]]) if (q[a] >= 0 && q[e] >= 0 && !blocco[q[a]] && !blocco[q[e]] && !(vic[k * 4 + a] & 16) && !(vic[k * 4 + e] & 16)) { const g = vicino(q[a], e), g2 = vicino(q[e], a); if (g >= 0 && g === g2 && !blocco[g] && dist[g] < bd) { bd = dist[g]; b = g; } }
     return b;
   }
-  return { quota, vic, extra, nodoIn, nodoVicino, inizia, passo, tutto, prossimo, vicino, collega, ricollega, bordo, get dist() { return dist; }, get attiva() { return attiva; } };
+  // Si va dritti dal punto (x0, z0) del nodo k al punto (x1, z1)? Segue la linea cella per cella. Restituisce il nodo d'arrivo, o -1. Accanto alla meta gli ingombri non contano.
+  function dritto(k, x0, z0, x1, z1) {
+    let X = Math.floor(x0), Z = Math.floor(z0); const A = Math.floor(x1), E = Math.floor(z1), dx = x1 - x0, dz = z1 - z0, sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, ix = dx ? Math.abs(1 / dx) : 1e9, iz = dz ? Math.abs(1 / dz) : 1e9; let tx = dx ? (dx > 0 ? X + 1 - x0 : x0 - X) * ix : 1e9, tz = dz ? (dz > 0 ? Z + 1 - z0 : z0 - Z) * iz : 1e9;
+    for (let i = 0; X !== A || Z !== E; i++) { if (i > 80) return -1; let d; if (tx < tz) { tx += ix; X += sx; d = sx > 0 ? 0 : 1; } else { tz += iz; Z += sz; d = sz > 0 ? 2 : 3; } const v = vic[k * 4 + d]; if (!v || v & 16) return -1; k += ((v & 15) - 2) * N2 + DX[d] + DZ[d] * S; if (blocco[k] && (Math.abs(X - A) > 1 || Math.abs(Z - E) > 1)) return -1; } return k;
+  }
+  return { quota, vic, extra, nodoIn, nodoVicino, inizia, passo, tutto, prossimo, vicino, dritto, collega, ricollega, bordo, get dist() { return dist; }, get attiva() { return attiva; } };
 }

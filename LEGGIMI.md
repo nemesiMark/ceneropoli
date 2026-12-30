@@ -11,8 +11,8 @@ Il gioco è gratuito, non chiede un account e non raccoglie dati. Contiene viole
 ## Cosa serve
 
 - Un computer con mouse e tastiera. Il gioco non è adatto a telefoni e tablet.
-- Un browser aggiornato. Il gioco è provato su Mac con Chrome, Firefox e il motore di Safari. Edge usa lo stesso motore di Chrome, ma non è provato.
-- Circa 19 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
+- Un browser aggiornato. La versione 1.1 è provata su Mac con Chrome. La 1.0 è provata anche con Firefox e con il motore di Safari. Edge usa lo stesso motore di Chrome, ma non è provato.
+- Circa 23 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
 
 Se il gioco va a scatti, apri le opzioni e scegli la qualità «Bassa». Il gioco abbassa da solo la risoluzione quando la scheda video non tiene il passo.
 
@@ -54,6 +54,8 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 ## La città
 
 La città misura circa 480 metri per lato. Ha 240 edifici: in 54 si entra e si sale fino al tetto. Le zone sono centro, case popolari, vie dei negozi, zona industriale, ospedale, scuola, parco, campo militare e Piazza dell'Evacuazione.
+
+Ogni stanza è arredata secondo il suo uso: cucine, bagni, camere, uffici, corsie, aule, officine, negozi. Anche fuori ogni zona ha le sue cose: mercato, parco giochi, tombe, barelle davanti agli ospedali, ripari di fortuna sui tetti.
 
 Gli zombie salgono le scale e si arrampicano sui veicoli: nessun posto è sicuro per sempre. Una barricata in una porta dà tempo. L'ora e il tempo atmosferico cambiano con le ondate, dal pomeriggio alla notte fino al mattino.
 
@@ -132,12 +134,23 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 
 - **Three.js**, motore grafico, licenza MIT: https://threejs.org
 - **Poly Haven**, superfici, arredi, armi e veicoli di partenza, CC0: https://polyhaven.com
-- **MakeHuman**, corpi e abiti di partenza, CC0: http://www.makehumancommunity.org
+- **MakeHuman**, corpi, mani e abiti di partenza, CC0: http://www.makehumancommunity.org
 - **100STYLE Dataset** di Ian Mason, Sebastian Starke e Taku Komura, movimenti, licenza CC BY 4.0: https://doi.org/10.1145/3522618. I movimenti sono stati tagliati, resi ciclici e adattati agli scheletri del gioco. Dati: https://zenodo.org/records/8127870
 - **Caratteri** Barlow, Barlow Condensed, Courier Prime, Caveat Brush, Lobster Two e Abril Fatface, licenza SIL OFL 1.1. Il testo è in `assets/caratteri/LICENZE.txt`.
-- Città, suoni e musica sono generati dal codice del gioco.
+- Città, suoni, musica e gran parte degli arredi sono generati dal codice del gioco.
 
 ## Versioni
+
+### 1.1 (30/12/2026)
+
+- **Mani e impugnature**: mani nuove, con le dita appoggiate alla forma vera di ogni arma. Sono nuovi anche i movimenti di ricarica, i fendenti e i lanci.
+- **Zombie, aspetto**: otto corpi rifatti da capo, con pelle, ferite, vestiti che cadono sul corpo, capelli e accessori.
+- **Zombie, movimenti**: ognuno ha una postura propria. I piedi restano fermi a terra, la testa e le braccia ciondolano, i morsi e i colpi ricevuti si vedono sul corpo.
+- **Corretto, corpi a terra**: dopo la morte alcuni corpi vibravano. Ora cadono pezzo per pezzo, si appoggiano a muri e scale e si fermano.
+- **Corretto, tetti**: gli zombie cadevano dall'ultima rampa delle scale. Ora raggiungono ogni tetto. Accanto all'ultima rampa c'è una ringhiera.
+- **Interni**: stanze arredate una per una, secondo il loro uso, anche quelle grandi. Ci sono circa 250 tipi di oggetti nuovi, porte aperte sui cardini, luci, sporco e segni di chi è scappato.
+- **Spazi aperti**: marciapiedi, incroci, cortili, parcheggi, cantieri, piazza, parco, campo militare e tetti hanno cose proprie. Ci sono linee elettriche, scale antincendio, tende dei negozi, merce davanti alle vetrine, alberi nelle aiuole e righe dipinte a terra.
+- **Campo militare e piazza**: si entra nelle tende, con brande, viveri, radio e lampade ancora accese. Attorno ci sono torri di guardia, reti mimetiche, filo spinato, cisterne e una piazzola per elicotteri.
 
 ### 1.0 (29/12/2026)
 

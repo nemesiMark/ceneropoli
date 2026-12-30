@@ -1,9 +1,9 @@
 // Ricava cicli di movimento dai file BVH di «100STYLE» (Mason, Starke, Komura - CC BY 4.0) e li salva in un binario.
 // Per ogni fotogramma (30 al secondo): 19 quaternioni globali Int16 + scarto del bacino in x,y,z (Int16, decimi di millimetro).
-// Uso: node movimenti.mjs [cartella bvh] [immagine di controllo]
+// Uso: node movimenti.mjs [cartella bvh] [cartella di uscita] [immagine di controllo]. Per provare movimenti nuovi: uscita in una cartella a parte, poi «CORPI=cartella node guarda-corpi.mjs ...».
 import fs from 'node:fs';
-const DIR = process.argv[2] || '/tmp/cnp/moto', IMG = process.argv[3];
-const FUORI = new URL('../assets/zombie/', import.meta.url).pathname; fs.mkdirSync(FUORI, { recursive: true });
+const DIR = process.argv[2] || '/tmp/cnp/moto', IMG = process.argv[4];
+const FUORI = process.argv[3] ? process.argv[3].replace(/\/?$/, '/') : new URL('../assets/zombie/', import.meta.url).pathname; fs.mkdirSync(FUORI, { recursive: true });
 const NOMI = ['Hips', 'Chest2', 'Chest4', 'Neck', 'Head', 'LeftCollar', 'LeftShoulder', 'LeftElbow', 'LeftWrist', 'RightCollar', 'RightShoulder', 'RightElbow', 'RightWrist', 'LeftHip', 'LeftKnee', 'LeftAnkle', 'RightHip', 'RightKnee', 'RightAnkle'];
 const mulq = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const qa = (k, g) => { const h = g * Math.PI / 360, q = [0, 0, 0, Math.cos(h)]; q[k] = Math.sin(h); return q; };
@@ -60,12 +60,16 @@ function salva(nome, out, vel) {
   const b = new Int16Array(out.length * 79); out.forEach((x, i) => { x.q.forEach((q, j) => q.forEach((v, k) => { b[i * 79 + j * 4 + k] = Math.round(v * 32767); })); x.r.forEach((v, k) => { b[i * 79 + 76 + k] = Math.round(v * 100); }); });
   clip.push({ nome, fotogrammi: out.length, vel: +vel.toFixed(3), inizio: dati.reduce((s, d) => s + d.length, 0) }); dati.push(b);
 }
-const LAV = [
-  ['cammina', 'Zombie_FW', { min: 70, max: 190, quanti: 4, tipo: 'passo' }], ['trascina', 'DragLeftLeg_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }], ['zoppica', 'LimpRight_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }],
-  ['vecchio', 'Old_FW', { min: 60, max: 150, quanti: 1, tipo: 'passo' }], ['pesante', 'Heavyset_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }],
-  ['corre', 'Zombie_FR', { min: 36, max: 110, quanti: 2, tipo: 'passo' }], ['correBraccia', 'WildArms_FR', { min: 36, max: 110, quanti: 1, tipo: 'passo' }], ['correCurvo', 'BentForward_FR', { min: 36, max: 110, quanti: 1, tipo: 'passo' }], ['correRabbia', 'Angry_FR', { min: 36, max: 110, quanti: 1, tipo: 'passo' }],
-  ['fermo', 'Zombie_ID', { min: 120, max: 260, quanti: 2, tipo: 'fermo' }], ['colpisce', 'Swat_ID', { min: 40, max: 130, quanti: 3, tipo: 'colpo' }], ['pugno', 'Punch_ID', { min: 40, max: 130, quanti: 2, tipo: 'colpo' }], ['fende', 'KarateChop_ID', { min: 40, max: 130, quanti: 2, tipo: 'colpo' }],
+const LAV = [ // nome nel gioco, file, durata del ciclo in sessantesimi, quanti cicli
+  ['cammina', 'Zombie_FW', { min: 70, max: 190, quanti: 2, tipo: 'passo' }], ['trascina', 'DragLeftLeg_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }], ['zoppica', 'LimpRight_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }],
+  ['pesante', 'Heavyset_FW', { min: 60, max: 150, quanti: 2, tipo: 'passo' }], ['ubriaco', 'Drunk_FW', { min: 56, max: 170, quanti: 2, tipo: 'passo' }], ['storto', 'LeanLeft_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }],
+  ['spento', 'Depressed_FW', { min: 56, max: 170, quanti: 2, tipo: 'passo' }], ['curvo', 'BentForward_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }], ['cedevole', 'BentKnees_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }],
+  ['basso', 'Crouched_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }], ['ciabatta', 'SlideFeet_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }], ['cieco', 'InTheDark_FW', { min: 56, max: 170, quanti: 1, tipo: 'passo' }],
+  ['corre', 'Zombie_FR', { min: 36, max: 110, quanti: 2, tipo: 'passo' }], ['correCurvo', 'BentForward_FR', { min: 36, max: 110, quanti: 1, tipo: 'passo' }],
+  ['correRapace', 'Dinosaur_FR', { min: 34, max: 110, quanti: 1, tipo: 'passo' }], ['correZoppo', 'LimpRight_FR', { min: 34, max: 110, quanti: 1, tipo: 'passo' }],
+  ['fermo', 'Zombie_ID', { min: 120, max: 260, quanti: 2, tipo: 'fermo' }], ['fermoUbriaco', 'Drunk_ID', { min: 120, max: 260, quanti: 2, tipo: 'fermo' }],
 ];
+if (process.env.PROVA) { LAV.length = 0; for (const x of process.env.PROVA.split(' ')) { const [f, q] = x.split(':'), t = f.slice(-2); LAV.push([f.replace('_', '').replace(/F[WR]$|ID$/, (m) => ({ FW: 'w', FR: 'r', ID: 'i' })[m]), f, { ...(t === 'FW' ? { min: 56, max: 170, tipo: 'passo' } : t === 'FR' ? { min: 34, max: 110, tipo: 'passo' } : { min: 120, max: 260, tipo: 'fermo' }), quanti: +q || 1 }]); } } // PROVA="Drunk_FW:2 Old_ID": guarda altri stili senza toccare l'elenco
 for (const [nome, file, o] of LAV) { const fr = leggi(file), t = trova(fr, o); if (!t.length) console.log('NESSUN ciclo per', nome); t.forEach((x, i) => { ciclo(nome + (i + 1), fr, x); console.log((nome + (i + 1)).padEnd(15), 'scarto', x[0].toFixed(0).padStart(5), 'da', x[1], 'durata', (x[2] / 60).toFixed(2) + 's', 'velocita', (x[3] / 100).toFixed(2)); }); }
 
 // strisciante: posa a terra, le braccia tirano a turno

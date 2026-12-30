@@ -45,3 +45,19 @@ export const OGGETTI = [
   'service_pistol', 'bolt_action_rifle_7_62', 'antique_katana_01', 'machete', 'crowbar_01', 'stick_grenade', 'wine_bottles_01',
   'propane_tank', 'propane_torch', 'old_gas_mask', 'metal_jerrycan',
 ];
+
+// MOBILI: modelli della seconda raccolta (mobili.mjs), che contiene anche gli oggetti calcolati da forme.mjs.
+export const MOBILI = [
+  // case, uffici, scuole, ospedale, negozi, fabbriche
+  'dining_table', 'dining_chair_02', 'painted_wooden_cabinet_02', 'painted_wooden_nightstand', 'painted_wooden_shelves', 'coffee_table_round_01',
+  'steel_frame_shelves_03', 'worn_metal_rack', 'potted_plant_04', 'standing_chalkboard_01', 'classic_laptop',
+  'desk_lamp_arm_01', 'CashRegister_01', 'WetFloorSign_01', 'fancy_picture_frame_01',
+  'ceramic_vase_01', 'pot_enamel_01', 'brass_pan_01', 'vintage_electric_kettle', 'vintage_microwave', 'russian_food_cans_01',
+  'can_rusted', 'all_purpose_cleaner', 'bleach_bottle', 'plunger', 'plastic_broom', 'wooden_bucket_01', 'plastic_crate_02', 'industrial_pastic_container',
+  'metal_stool_01', 'plastic_monobloc_chair_01', 'bar_chair_round_01', 'vintage_microscope', 'vintage_crutches_01', 'vintage_suitcase', 'boombox',
+  'ceiling_fan', 'modern_ceiling_lamp_01', 'metal_tool_chest', 'metal_toolbox', 'bench_vice_01', 'drill_press_01',
+  'portable_welding_cart', 'wooden_ladder', 'BarberShopChair_01', 'throw_pillows_01',
+  // spazi aperti
+  'modular_fire_escape', 'water_manhole_cover', 'utility_box_02', 'planter_box_02', 'wooden_picnic_table', 'painted_wooden_bench',
+  'outdoor_table_chair_set_01', 'gothic_statue', 'wooden_military_crate', 'old_military_compressor', 'tree_stump_01', 'fern_02', 'dry_branches_medium_01', 'football',
+];

@@ -3,8 +3,8 @@
 import { ST } from './strati.js';
 export const S = 480, LIV = 13, H = 3.3, N2 = S * S;
 // tipi di bordo tra due celle
-export const B = { VUOTO: 0, MURO: 1, PORTA: 2, FINESTRA: 3, ARCO: 4, VETRINA: 5, ROTTO: 6, RINGHIERA: 7, ASSI: 8, PARAPETTO: 9, RETE: 10, SPINA: 11, SARACINESCA: 12 };
-export const PASSA = [1, 0, 1, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0]; // 1 = si passa a piedi, 2 = si scavalca
+export const B = { VUOTO: 0, MURO: 1, PORTA: 2, FINESTRA: 3, ARCO: 4, VETRINA: 5, ROTTO: 6, RINGHIERA: 7, ASSI: 8, PARAPETTO: 9, RETE: 10, SPINA: 11, SARACINESCA: 12, ANTA: 13 }; // ANTA = porta aperta a 90° dentro una stanza
+export const PASSA = [1, 0, 1, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]; // 1 = si passa a piedi, 2 = si scavalca
 export function caso(seme) { let a = seme >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function rum(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; }
@@ -131,7 +131,7 @@ export function creaMappa(seme = 2041) {
     for (const s of scale) {
       const id = stanza(e, n, s, 0, s + 4, A, 'scale'); for (let v = 0; v < A - 1; v++) for (let u = s; u < s + 4; u++) pav[n * N2 + cel(e, u, v)] = 0;
       for (let u = s; u < s + 4; u++) { bv(e, n, u, 0, B.MURO); bv(e, n, u, A, u === s + 2 ? B.PORTA : B.MURO); pav[(n + 1) * N2 + cel(e, u, 0)] = 0; } for (let v = 0; v < A; v++) { bu(e, n, s, v, B.MURO); bu(e, n, s + 4, v, B.MURO); }
-      for (let v = 0; v < A; v++) for (let u = s; u < s + 4; u++) pav[(n + 1) * N2 + cel(e, u, v)] = ST.cemento + 1; bv(e, n, s, A - 1, B.RINGHIERA); bv(e, n, s + 1, A - 1, B.RINGHIERA);
+      for (let v = 0; v < A; v++) for (let u = s; u < s + 4; u++) pav[(n + 1) * N2 + cel(e, u, v)] = ST.cemento + 1; bv(e, n, s, A - 1, B.RINGHIERA); bv(e, n, s + 1, A - 1, B.RINGHIERA); for (let v = 1; v < A - 1; v++) bu(e, n, s + 2, v, B.RINGHIERA); // anche di fianco all'ultima rampa, se no si cade su quella di sotto
     }
     // rovina: buchi nei pavimenti, squarci in facciata
     const cand = M.stanze.filter((s) => s && s.ed === e.id && s.f >= 1 && s.f < n && !['scale', 'corridoio', 'bagno', 'ripostiglio'].includes(s.tipo) && s.u1 - s.u0 >= 4 && s.v1 - s.v0 >= 5);

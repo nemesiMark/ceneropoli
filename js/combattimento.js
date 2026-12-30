@@ -4,6 +4,7 @@ import { S, N2, H, B } from './mappa.js';
 import { ARMI, POSTI, MUNIZIONI, ORDIGNI, ORDINE, PIAZZATE_MAX, dati, LIVELLO_MAX } from './arsenale.js';
 import { MAC, BLEND } from './effetti.js';
 import { U, grezzo } from './materiali.js';
+import { SCATTO } from './mano.js';
 
 const GR = Math.PI / 180, lim = (x, a, b) => (x < a ? a : x > b ? b : x), rf = (a, b) => a + Math.random() * (b - a), mor = (t) => { t = lim(t, 0, 1); return t * t * (3 - 2 * t); };
 const giro = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
@@ -13,8 +14,8 @@ export const LAME = ['piede', 'machete', 'katana'];
 const CALO = { pistola: [18, 60, 0.5], pompa: [7, 26, 0.65], mitraglietta: [14, 45, 0.5], assalto: [45, 120, 0.3], pesante: [40, 110, 0.3] };
 const calo = (id, t) => { const c = CALO[id]; return c ? 1 - c[2] * lim((t - c[0]) / (c[1] - c[0]), 0, 1) : 1; };
 // rumori della ricarica: [momento, da 0 a 1, nome]
-const NORMALE = [[0.17, 'caricatoreGiu'], [0.60, 'caricatoreSu'], [0.80, 'otturatore']];
-const RUMORI = { precisione: [[0.06, 'otturatore'], [0.18, 'caricatoreGiu'], [0.60, 'caricatoreSu'], [0.76, 'otturatore']], granate: [[0.10, 'caricatoreGiu'], [0.25, 'cartuccia'], [0.34, 'cartuccia'], [0.43, 'cartuccia'], [0.52, 'cartuccia'], [0.61, 'cartuccia'], [0.80, 'caricatoreSu']], fiamme: [[0.17, 'caricatoreGiu'], [0.62, 'caricatoreSu'], [0.80, 'valvola']], folgore: [[0.17, 'caricatoreGiu'], [0.60, 'caricatoreSu'], [0.82, 'accende']] };
+const NORMALE = [[0.17, 'caricatoreGiu'], [0.60, 'caricatoreSu']]; // se il caricatore era vuoto si sente anche l'otturatore, quando la mano lo tira (SCATTO di mano.js)
+const RUMORI = { precisione: [[0.06, 'otturatore'], [0.18, 'caricatoreGiu'], [0.60, 'caricatoreSu'], [0.76, 'otturatore']], granate: [[0.10, 'caricatoreGiu'], [0.25, 'cartuccia'], [0.43, 'cartuccia'], [0.61, 'cartuccia'], [0.80, 'caricatoreSu']], fiamme: [[0.17, 'caricatoreGiu'], [0.62, 'caricatoreSu'], [0.80, 'valvola']], folgore: [[0.17, 'caricatoreGiu'], [0.60, 'caricatoreSu'], [0.82, 'accende']] };
 // ordigni in volo: centro rispetto al perno, raggio, gravità
 const VOLO = { granata: { c: [0.006, 0.015, 0.005], r: 0.045, g: 12 }, molotov: { c: [0.004, 0.04, 0], r: 0.06, g: 12 }, carica: { c: [0, 0.075, 0], r: 0.055, g: 13 }, esca: { c: [0.004, 0.13, 0.002], r: 0.115, g: 13 }, bomba: { c: [0.006, 0.015, 0.005], r: 0.04, g: 12 } };
 // ingombro delle difese: mezze misure, scarto del centro lungo la profondità, altezza
@@ -149,12 +150,12 @@ export class Lotta {
   // ---------------------------------------------------------------- ricarica
   ricarica(voluta) {
     const { G } = this, { mano, giocatore: g } = G, a = this.arma, d = this.d(this.scelta); if (!d.mun || this.ric || a.colpi >= d.colpi || !mano.pronta || mano.arma !== this.scelta) return; if (!(this.mun[d.mun] > 0)) { if (voluta) G.avviso(`${MUNIZIONI[d.mun].nome}: finiti`, 'no'); return; }
-    const dur = d.ricarica * (g.equip.has('riflessi') ? 0.75 : 1); mano.ricarica(dur, { vuoto: a.colpi < 1, aUno: !!d.aUno }); this.ric = { id: this.scelta, dur, t: 0, aUno: !!d.aUno, fatto: false, n: 0 }; this.anticipo = 0;
+    const dur = d.ricarica * (g.equip.has('riflessi') ? 0.75 : 1); mano.ricarica(dur, { vuoto: a.colpi < 1, aUno: !!d.aUno }); this.ric = { id: this.scelta, dur, t: 0, aUno: !!d.aUno, fatto: false, n: 0, vuoto: a.colpi < 1 }; this.anticipo = 0;
   }
   passoRicarica(dt) {
     const r = this.ric; if (!r) return; const { G } = this, { mano } = G, a = this.armi.get(r.id), d = this.d(r.id); if (!mano.ric || mano.arma !== r.id || this.scelta !== r.id) { this.ric = null; return; } r.t += dt;
-    if (r.aUno) { if (!r.n && r.t > r.dur * 0.5) { r.n = 1; G.suonoQui('cartuccia', 0.6, rf(0.95, 1.05)); } if (r.t >= r.dur) { r.t -= r.dur; r.n = 0; if (this.mun[d.mun] > 0 && a.colpi < d.colpi) { a.colpi++; this.mun[d.mun]--; mano.bloccato = false; } if (a.colpi >= d.colpi || !(this.mun[d.mun] > 0)) { mano.fineRicarica(); this.ric = null; G.suonoQui('leva', 0.4); } } return; }
-    const l = RUMORI[r.id] || NORMALE, u = r.t / r.dur; while (r.n < l.length && u >= l[r.n][0]) { G.suonoQui(l[r.n][1], 0.55, r.id === 'pistola' ? 1.15 : r.id === 'pesante' ? 0.82 : 1); r.n++; } if (!r.fatto && u >= 0.72) { r.fatto = true; const n = Math.min(Math.ceil(d.colpi - a.colpi), this.mun[d.mun]); a.colpi = Math.min(d.colpi, a.colpi + n); this.mun[d.mun] -= n; }
+    if (r.aUno) { if (!r.n && r.t > r.dur * 0.80) { r.n = 1; G.suonoQui('cartuccia', 0.6, rf(0.95, 1.05)); } if (r.t >= r.dur) { r.t -= r.dur; r.n = 0; if (this.mun[d.mun] > 0 && a.colpi < d.colpi) { a.colpi++; this.mun[d.mun]--; mano.bloccato = false; } if (a.colpi >= d.colpi || !(this.mun[d.mun] > 0)) { mano.fineRicarica(); this.ric = null; G.suonoQui('leva', 0.4); } } return; }
+    const l = RUMORI[r.id] || (r.vuoto && SCATTO[r.id] ? [...NORMALE, [SCATTO[r.id], 'otturatore']] : NORMALE), u = r.t / r.dur; while (r.n < l.length && u >= l[r.n][0]) { G.suonoQui(l[r.n][1], 0.55, r.id === 'pistola' ? 1.15 : r.id === 'pesante' ? 0.82 : 1); r.n++; } if (!r.fatto && u >= 0.72) { r.fatto = true; const n = Math.min(Math.ceil(d.colpi - a.colpi), this.mun[d.mun]); a.colpi = Math.min(d.colpi, a.colpi + n); this.mun[d.mun] -= n; }
   }
 
   // ---------------------------------------------------------------- lame
