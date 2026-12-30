@@ -1,5 +1,5 @@
 // Prova la mappa senza browser: conta, raggiungibilità di ogni piano dalla piazza, piante in immagine.
-import sharp from 'sharp';
+import sharp from 'sharp'; import { mkdirSync } from 'node:fs';
 import { creaMappa, S, H, N2, LIV, B, PASSA } from '../js/mappa.js';
 import { STRATI } from '../js/strati.js';
 const t0 = performance.now(), M = creaMappa(), ms = performance.now() - t0; console.log('mappa in', ms.toFixed(0), 'ms');
@@ -11,6 +11,7 @@ let strade = 0, okS = 0; for (let k = 0; k < N2; k++) if (!M.edDi[k] && !M.pieno
 let persi = 0; for (const e of vis) { const r = []; for (let f = 0; f <= e.n; f++) { let n = 0, ok = 0; for (let z = e.z0; z < e.z1; z++) for (let x = e.x0; x < e.x1; x++) { const k = f * N2 + z * S + x; if (nav.quota[k] > -5 && !M.blocco[k]) { n++; if (dist[k] < 65535) ok++; } } r.push(Math.round(ok / Math.max(1, n) * 100)); } const male = r.some((v) => v < 90); if (male) persi++; if (male || process.argv[2] === 'v') console.log('edificio', e.id, e.q, e.uso, e.w + 'x' + e.d, 'piani', e.n, 'raggiungibili %', r.join(' ')); } console.log('visitabili con problemi', persi);
 // pianta del piano terra e di un piano alto
 const COL = STRATI.map((s, i) => { const h = i * 47 % 360, c = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (0.42 - 0.16 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [c(0), c(8), c(4)]; });
+mkdirSync('/tmp/cnp', { recursive: true });
 for (const f of [0, 2]) { const Q = 4, W = S * Q, im = Buffer.alloc(W * W * 3); const put = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= W) return; const i = (y * W + x) * 3; im[i] = c[0]; im[i + 1] = c[1]; im[i + 2] = c[2]; };
   for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const k = z * S + x, kk = f * N2 + k; let c = M.pieno[k] > f ? [30, 30, 34] : M.pav[kk] ? COL[M.pav[kk] - 1] : f === 0 ? COL[M.suolo[k] - 1].map((v) => v * 0.75 + M.hT[z * (S + 1) + x] * 30) : [12, 12, 14]; if (M.blocco[kk]) c = c.map((v) => v * 0.55 + 50); if (dist[kk] === 65535 && !M.blocco[kk] && nav.quota[kk] > -5) c = [255, 0, 0]; for (let a = 0; a < Q; a++) for (let b = 0; b < Q; b++) put(x * Q + b, z * Q + a, c); const TB = [null, [235, 235, 235], [70, 220, 90], [80, 180, 255], [70, 220, 90], [255, 200, 60], [255, 120, 40], [200, 60, 200], [140, 90, 40], [160, 160, 160], [200, 200, 0], [235, 160, 160], [200, 200, 200], [150, 100, 60]]; const m1 = TB[M.mx[kk]], m2 = TB[M.mz[kk]]; if (m1) for (let a = 0; a < Q; a++) put(x * Q, z * Q + a, m1); if (m2) for (let a = 0; a < Q; a++) put(x * Q + a, z * Q, m2); }
   await sharp(im, { raw: { width: W, height: W, channels: 3 } }).png().toFile(`/tmp/cnp/pianta${f}.png`); }

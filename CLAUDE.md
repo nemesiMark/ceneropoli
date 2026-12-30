@@ -11,7 +11,7 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 - Prove automatiche, da `strumenti/` (la prima volta `npm install`: `node_modules` è fuori da git):
   - `node prova-gioco.mjs copioni/<nome>.mjs [cartella uscita]`: Chrome senza finestra. Accende e spegne da sola server e browser. `QUAL=bassa|media|alta` sceglie la qualità. `FIREFOX=<programma>` usa Firefox.
   - `node prova-safari.mjs copioni/<nome>.mjs`: lo stesso nel motore di Safari, senza `pag.mouse` e `pag.keyboard`.
-  - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
+  - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie), `prova-percorsi` (l'orda vera: nessuno zombie deve restare bloccato o attraversare i muri), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
   - In Chrome: `prova-orda`, `prova-corpi`, `prova-armi`, `prova-effetti`.
 - Per guardare senza browser, con un disegnatore in puro Node (`vista.mjs`): `guarda-luoghi` (stanze e vie), `guarda-oggetti`, `guarda-corpi` (zombie in movimento), `prova-mani` con il nome di una foto. L'uso è in cima a ogni file. Se la foto di `guarda-luoghi` finisce in `.json`, prepara le stesse viste per Chrome: `node prova.mjs viste.json cartella`.
 - La prima riga di ogni copione dice che cosa controlla. Per le foto usa `scatto`, non `pag.screenshot`: `__C.avanti()` fa avanzare solo la logica e non ridisegna. Senza finestra il blocco del puntatore va imitato: vedi `copioni/vero.mjs`.
@@ -30,12 +30,13 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
 
 ## Regole di lavoro
 - **Versione**: a ogni modifica del gioco alza `VERSIONE` in `js/menu.js` e aggiungi la voce in cima a «Versioni» nel LEGGIMI, con la data.
-- **Prima del commit**: `node --check` sui file cambiati e `prova-gioco.mjs copioni/schermate.mjs` con «errori: 0». Se cambia la città, anche `prova-mappa.mjs` e `prova-fisica.mjs`. Se cambia la grafica, `copioni/vero.mjs`.
+- **Prima del commit**: `node --check` sui file cambiati e `prova-gioco.mjs copioni/schermate.mjs` con «errori: 0». Se cambia la città, anche `prova-mappa.mjs`, `prova-fisica.mjs` e `prova-percorsi.mjs`. Se cambia la grafica, `copioni/vero.mjs`.
 - **Prestazioni**: 60 fotogrammi al secondo su MacBook Air M1 a ogni qualità.
 - **Equilibrio**: armi, ordigni e prezzi in `js/arsenale.js`; zombie in `TIPI` di `js/zombie.js`; quantità e premi in `js/ondate.js`. Se cambiano, aggiorna le tabelle del LEGGIMI.
 - **Shader**: mai valori non validi (NaN) e mai `smoothstep` con i bordi al contrario: usa `ss(a, b, x)`.
 - **Orientamento**: `rotation.y = r`; avanti è (−sin r, 0, −cos r); il nord è −z. I mobili hanno la fronte verso +z del modello.
 - **Impugnature**: se cambia un'arma o la mano, rifai `prese.json` con `node prese.mjs` e guarda il risultato con `prova-mani`.
+- **Oggetti sottili**: `M.blocco` chiude solo le celle con il centro occupato. I passaggi tagliati da un oggetto tra due celle li segna `segna` in `navigazione.js`. Se cambi la fascia d'urto o il raggio degli zombie in `zombie.js`, adegua anche `segna`.
 - **Mobili affiancati**: `metti` chiede 2 cm liberi attorno a ogni mobile. Per metterne due uno contro l'altro passa `{ m: 0 }`.
 - **Nessun indirizzo esterno**: tutto sta nel repository. Lo controlla `copioni/richieste.mjs`.
 - **Licenze**: solo CC0, CC BY, MIT e OFL. I movimenti di 100STYLE chiedono la citazione: i crediti restano nel menu e nel LEGGIMI.

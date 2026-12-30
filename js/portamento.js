@@ -108,7 +108,7 @@ function azione(z, g, d) { // riempie A. Le misure sono nello spazio del corpo, 
   }
   if (z.stato === 'esce' && z.terra) { const f = min(1, z.t / z.durEsce); A.giu = -0.6 * (1 - f) * (1 - f); }
   if (z.stato === 'scavalca') { // le mani si appoggiano sull'ostacolo, le gambe passano una alla volta
-    const f = min(1, z.t / z.dur), w1 = ss(0, 0.16, f) * (1 - ss(0.6, 0.86, f)), h = (min(z.sy, z.ey) + 0.98 - z.y) / k + (z.ey - z.sy > 0.6 ? z.ey - z.sy - 0.9 : 0), av = lim(mix(0.55, -0.35, f), -0.3, 0.6); for (let j = 0; j < 2; j++) mano(j, (j ? -1 : 1) * 0.27, max(0.35, h), z.terra ? 0.5 : av, w1, 0.85, 1); A.su[0] = 0.5 * ss(0.1, 0.36, f) * (1 - ss(0.58, 0.84, f)); A.su[1] = 0.5 * ss(0.3, 0.55, f) * (1 - ss(0.76, 0.98, f)); A.gambe = 0;
+    const f = min(1, z.t / z.dur), w1 = ss(0, 0.16, f) * (1 - ss(0.6, 0.86, f)), h = (z.sy + z.presa - z.y) / k, av = lim(mix(0.55, -0.35, f), -0.3, 0.6); for (let j = 0; j < 2; j++) mano(j, (j ? -1 : 1) * 0.27, max(0.35, h), z.terra ? 0.5 : av, w1, 0.85, 1); A.su[0] = 0.5 * ss(0.1, 0.36, f) * (1 - ss(0.58, 0.84, f)); A.su[1] = 0.5 * ss(0.3, 0.55, f) * (1 - ss(0.76, 0.98, f)); A.gambe = 0;
   }
 }
 

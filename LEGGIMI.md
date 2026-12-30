@@ -141,6 +141,13 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 
 ## Versioni
 
+### 1.1.1 (30/12/2026)
+
+- **Zombie, percorsi**: girano attorno a cartelli, pali, panchine e pensiline invece di restare fermi contro l'ostacolo. Scavalcano i guardrail e gli oggetti bassi con le mani appoggiate in cima.
+- **Zombie, attesa**: chi sta dietro agli altri aspetta in piedi il suo turno. Prima, dopo pochi secondi, poteva passare attraverso un muro.
+- **Zombie, passo**: le gambe seguono lo spostamento vero. Chi è bloccato non cammina più sul posto.
+- **Corretto, partite salvate**: se nel punto salvato ora c'è un oggetto, la partita riprende nel posto libero più vicino.
+
 ### 1.1 (30/12/2026)
 
 - **Mani e impugnature**: mani nuove, con le dita appoggiate alla forma vera di ogni arma. Sono nuovi anche i movimenti di ricarica, i fendenti e i lanci.
