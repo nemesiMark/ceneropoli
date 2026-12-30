@@ -1,6 +1,8 @@
-// Mappa piccola durante un'ondata: pallini rossi vicini e sul bordo, partita iniziale, finestra stretta.
+// Mappa piccola durante un'ondata: gira con chi gioca, pallini rossi vicini e sul bordo, partita iniziale, finestra stretta.
 export default async ({ pag, vai, scatto, dico }) => {
   dico(await vai(async () => { const G = __C.G; localStorage.clear(); G.nuovaPartita(); await new Promise((f) => setTimeout(f, 400)); const a = { rott: G.rottami, mun: G.lotta.mun.corte }; G.giocatore.immortale = true; G.ondate.n = 4; G.com.nuovi.add('Enter'); __C.avanti(14); const t = performance.now(); for (let i = 0; i < 200; i++) G.cartina.piccola(G.hud.cMini, 200); G.hud.cMini.getImageData(0, 0, 1, 1); const p = G.giocatore.p; return { ...a, vivi: G.orda.vivi.length, vicini: G.orda.vivi.filter((z) => Math.max(Math.abs(z.x - p.x), Math.abs(z.z - p.z)) < 57).length, msPerDisegno: (performance.now() - t) / 200 }; }));
-  await vai(() => __C.avanti(0.1)); await scatto('m1');
+  // un nemico davanti deve stare in alto e uno a destra deve stare a destra, qualunque sia la direzione dello sguardo
+  dico('girata', await vai(() => { const G = __C.G, g = G.giocatore, r0 = g.r, veri = G.orda.vivi, esiti = []; for (const r of [0, 0.7, Math.PI / 2, Math.PI, -2]) { g.r = r; const s = Math.sin(r), t = Math.cos(r), T = {}; G.orda.vivi = [{ x: g.p.x - s * 30, z: g.p.z - t * 30, T }, { x: g.p.x + t * 30, z: g.p.z - s * 30, T }]; const P = [], c = new Proxy({}, { get: (_, n) => (n === 'arc' ? (x, y, q) => { if (q === 4) P.push([Math.round(x), Math.round(y)]); } : () => {}), set: () => true }); G.cartina.piccola(c, 200); esiti.push(JSON.stringify(P) === '[[100,50],[150,100]]'); } G.orda.vivi = veri; g.r = r0; return esiti; }));
+  for (const [n, r] of [['m0', 0], ['m1', Math.PI / 2]]) { await vai((r) => { __C.G.giocatore.r = r; __C.avanti(0.1); }, r); await scatto(n); }
   await pag.setViewport({ width: 940, height: 640 }); await new Promise((f) => setTimeout(f, 500)); await vai(() => __C.avanti(0.1)); await scatto('m2');
 };

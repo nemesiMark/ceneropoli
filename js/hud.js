@@ -21,9 +21,9 @@ const HTML = `
 export class Hud {
   constructor(G, el) {
     this.G = G; this.el = el; el.innerHTML = HTML; const q = (s) => el.querySelector(s); this.q = { buss: q('.bussola'), capo: q('.capo'), capoN: q('.capo span'), capoB: q('.capo b'), n: q('.t-n'), r: q('.t-r'), e: q('.t-e'), targa: q('.targa'), ann: q('.annuncio'), annT: q('.annuncio h2'), annS: q('.annuncio p'), mir: q('.mirino'), segno: q('.segno'), ferite: q('.ferite'), az: q('.azione'), azT: q('.azione span'), azI: q('.azione i'), azB: q('.azione b'), avv: q('.avvisi'), rott: q('.s-r'), guad: q('.guadagni'), vita: q('.vita b'), vitaB: q('.vita em'), vitaR: q('.vita'), cor: q('.corazza'), corN: q('.corazza b'), corB: q('.corazza em'), fiato: q('.fiato'), fiatoB: q('.fiato em'), kit: q('.kit'), kitN: q('.kit b'), arma: q('.arma'), armaI: q('.arma img'), armaN: q('.arma-n span'), liv: q('.liv'), col: q('.colpi b'), ris: q('.colpi span'), colpi: q('.colpi'), ord: q('.ordigno'), ordI: q('.ordigno img'), ordN: q('.ordigno b'), ott: q('.ottica') };
-    this.v = {}; this.ultimi = []; this.gT = 0; this.gV = 0; this.tB = 0; this.annA = null; this.ctx = this.q.buss.getContext('2d'); this.mini = el.querySelector('.mini'); this.cMini = this.mini.getContext('2d'); this.tM = 0; this.misura(); this.ferPool = Array.from({ length: 5 }, () => this.q.ferite.appendChild(document.createElement('i'))); this.iF = 0;
+    this.v = {}; this.ultimi = []; this.gT = 0; this.gV = 0; this.tB = 0; this.annA = null; this.ctx = this.q.buss.getContext('2d'); this.mini = el.querySelector('.mini'); this.cMini = this.mini.getContext('2d'); this.misura(); this.ferPool = Array.from({ length: 5 }, () => this.q.ferite.appendChild(document.createElement('i'))); this.iF = 0;
   }
-  misura() { const c = this.q.buss, d = Math.min(2, devicePixelRatio || 1), w = 420, h = 44; c.width = w * d; c.height = h * d; this.dB = d; this.v.dir = null; this.mini.width = this.mini.height = LATO * d; this.tM = 0; }
+  misura() { const c = this.q.buss, d = Math.min(2, devicePixelRatio || 1), w = 420, h = 44; c.width = w * d; c.height = h * d; this.dB = d; this.v.dir = null; this.mini.width = this.mini.height = LATO * d; }
   mostra(v) { this.el.hidden = !v; }
   // scrive solo se il valore è cambiato
   tx(k, e, t) { if (this.v[k] !== t) { this.v[k] = t; e.textContent = t; } }
@@ -44,7 +44,7 @@ export class Hud {
     // colosso: barra della vita
     let capo = null; for (const z of orda.vivi) if (z.T.capo && (!capo || z.d < capo.d)) capo = z; this.hi('capoH', q.capo, !capo); if (capo) { this.st('capoB', q.capoB, 'transform', `scaleX(${Math.max(0, capo.vita / capo.vitaMax).toFixed(3)})`); this.tx('capoN', q.capoN, 'Colosso'); }
     if ((this.gT -= dt) < 0 && this.gV) { this.gV = 0; this.gE?.classList.add('via'); const e = this.gE; setTimeout(() => e?.remove(), 500); this.gE = null; }
-    if ((this.tM -= dt) < 0) { this.tM = 0.05; this.cMini.setTransform(this.dB, 0, 0, this.dB, 0, 0); G.cartina.piccola(this.cMini, LATO); }
+    this.cMini.setTransform(this.dB, 0, 0, this.dB, 0, 0); G.cartina.piccola(this.cMini, LATO); // a ogni fotogramma: gira con lo sguardo
     this.tB -= dt; const dir = -g.r; if (this.v.dir === null || Math.abs(dir - this.v.dir) > 0.0015 || this.tB < 0) { this.tB = 0.1; this.v.dir = dir; this.bussola(dir); }
   }
   // striscia graduata: Nord in alto sulla cartina. Triangoli rossi: gli ultimi zombie e i colossi; quadrato arancione: la cassa

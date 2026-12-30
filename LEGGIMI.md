@@ -51,7 +51,7 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 | Invio | Anticipare l'ondata |
 | Esc o P | Pausa |
 
-In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi.
+In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi. La mappa gira con te: davanti a te è sempre in alto.
 
 ## La città
 
@@ -142,6 +142,10 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 - Città, suoni, musica e gran parte degli arredi sono generati dal codice del gioco.
 
 ## Versioni
+
+### 1.2.1 (30/12/2026)
+
+- **Mappa piccola**: ora gira con te. La direzione in cui guardi è sempre in alto e una «N» sul bordo segna il nord. I nomi delle zone e i numeri dei piani restano solo sulla cartina grande.
 
 ### 1.2 (30/12/2026)
 

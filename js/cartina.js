@@ -5,19 +5,19 @@ export class Cartina {
   constructor(G, el) { this.G = G; this.el = el; el.innerHTML = '<div class="cartina-foglio"><canvas></canvas></div>'; this.c = el.querySelector('canvas'); this.c.width = this.c.height = L; this.x = this.c.getContext('2d'); this.aperta = false; this.t = 0; }
   apri(v = !this.aperta) { this.aperta = v; this.el.hidden = !v; if (v) { this.t = 0; this.disegna(); } }
   get foglio() { return (this.base ||= this.stampa()); }
-  // il foglio: isolati, palazzi, nomi, griglia, pieghe
-  stampa() {
+  // il foglio: isolati, palazzi, nomi, griglia, pieghe. Senza scritte per la mappa piccola, che gira
+  stampa(scritte = true) {
     const M = this.G.M, r = caso(77), f = document.createElement('canvas'); f.width = f.height = L; const c = f.getContext('2d'), X = (v) => O + v * K, box = (x0, z0, x1, z1) => c.rect(X(x0), X(z0), (x1 - x0) * K, (z1 - z0) * K);
     c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, L, L); c.fillStyle = '#D3D7CA'; c.beginPath(); box(0, 0, S, S); c.fill();
     for (const b of M.isolati) { c.fillStyle = b.q === 'PAR' ? '#A9B594' : b.q === 'PIA' ? '#C9CDBF' : '#B9BFAE'; c.beginPath(); box(b.x0, b.z0, b.x1, b.z1); c.fill(); }
     // palazzi chiusi: grigio pieno. Visitabili: inchiostro, con il numero dei piani
     for (const e of M.edifici) { if (!e || e.aperto) continue; c.fillStyle = '#98A08D'; c.beginPath(); box(e.x0, e.z0, e.x1, e.z1); c.fill(); }
-    c.lineWidth = 1.4; for (const e of M.edifici) { if (!e || !e.aperto) continue; c.fillStyle = '#3D423A'; c.strokeStyle = INK; c.beginPath(); box(e.x0, e.z0, e.x1, e.z1); c.fill(); c.stroke(); if (e.n > 1) { c.fillStyle = '#E3E6DB'; c.font = '700 21px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(e.n), X((e.x0 + e.x1) / 2), X((e.z0 + e.z1) / 2) + 1); } }
+    c.lineWidth = 1.4; for (const e of M.edifici) { if (!e || !e.aperto) continue; c.fillStyle = '#3D423A'; c.strokeStyle = INK; c.beginPath(); box(e.x0, e.z0, e.x1, e.z1); c.fill(); c.stroke(); if (scritte && e.n > 1) { c.fillStyle = '#E3E6DB'; c.font = '700 21px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(e.n), X((e.x0 + e.x1) / 2), X((e.z0 + e.z1) / 2) + 1); } }
     const v = M.viadotto; if (v) { c.strokeStyle = INK; c.lineWidth = 2; c.setLineDash([9, 5]); for (const t of v.tratti) c.strokeRect(X(t.x0), X(v.z0), (t.x1 - t.x0) * K, (v.z1 - v.z0) * K); c.setLineDash([]); }
     c.fillStyle = '#5D7350'; for (const a of M.alberi) { c.globalAlpha = 0.5; c.beginPath(); c.arc(X(a.x), X(a.z), 3.4, 0, 7); c.fill(); } c.globalAlpha = 1;
     // nomi delle zone, una volta per gruppo di isolati
-    const visti = new Set(); c.textAlign = 'center'; c.textBaseline = 'middle'; for (const b of M.isolati) { const vic = M.isolati.find((q) => visti.has(q) && q.q === b.q && Math.abs(q.i - b.i) + Math.abs(q.j - b.j) <= 2); if (vic) { visti.add(b); continue; } visti.add(b); const t = NOMI_ZONE[b.q], x = X((b.x0 + b.x1) / 2), y = X(b.z1) + 15; c.font = '700 25px "Barlow Condensed"'; const w = c.measureText(t).width + 16; c.fillStyle = '#D3D7CA'; c.fillRect(x - w / 2, y - 14, w, 28); c.fillStyle = INK; c.fillText(t, x, y + 1); }
-    c.font = '700 24px "Courier Prime"'; for (let i = 0; i < 6; i++) { const m = X(40 + i * 80); c.fillStyle = INK; c.fillText('ABCDEF'[i], m, 17); c.fillText('ABCDEF'[i], m, L - 16); c.fillText(String(i + 1), 17, m); c.fillText(String(i + 1), L - 17, m); } c.strokeStyle = 'rgba(27,29,26,.16)'; c.lineWidth = 1; for (let i = 0; i <= 6; i++) { const m = X(i * 80); c.beginPath(); c.moveTo(m, O); c.lineTo(m, L - O); c.moveTo(O, m); c.lineTo(L - O, m); c.stroke(); } c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(O, O, S * K, S * K);
+    const visti = new Set(); if (scritte) { c.textAlign = 'center'; c.textBaseline = 'middle'; for (const b of M.isolati) { const vic = M.isolati.find((q) => visti.has(q) && q.q === b.q && Math.abs(q.i - b.i) + Math.abs(q.j - b.j) <= 2); if (vic) { visti.add(b); continue; } visti.add(b); const t = NOMI_ZONE[b.q], x = X((b.x0 + b.x1) / 2), y = X(b.z1) + 15; c.font = '700 25px "Barlow Condensed"'; const w = c.measureText(t).width + 16; c.fillStyle = '#D3D7CA'; c.fillRect(x - w / 2, y - 14, w, 28); c.fillStyle = INK; c.fillText(t, x, y + 1); } }
+    c.font = '700 24px "Courier Prime"'; if (scritte) for (let i = 0; i < 6; i++) { const m = X(40 + i * 80); c.fillStyle = INK; c.fillText('ABCDEF'[i], m, 17); c.fillText('ABCDEF'[i], m, L - 16); c.fillText(String(i + 1), 17, m); c.fillText(String(i + 1), L - 17, m); } c.strokeStyle = 'rgba(27,29,26,.16)'; c.lineWidth = 1; for (let i = 0; i <= 6; i++) { const m = X(i * 80); c.beginPath(); c.moveTo(m, O); c.lineTo(m, L - O); c.moveTo(O, m); c.lineTo(L - O, m); c.stroke(); } c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(O, O, S * K, S * K);
     // pieghe e macchie della carta
     for (const m of [L / 4, L / 2, L * 0.75]) for (const o of [0, 1]) { const g = o ? c.createLinearGradient(0, m - 7, 0, m + 7) : c.createLinearGradient(m - 7, 0, m + 7, 0); g.addColorStop(0, 'rgba(40,44,36,0)'); g.addColorStop(0.48, 'rgba(40,44,36,.20)'); g.addColorStop(0.52, 'rgba(255,255,248,.32)'); g.addColorStop(1, 'rgba(255,255,248,0)'); c.fillStyle = g; o ? c.fillRect(0, m - 7, L, 14) : c.fillRect(m - 7, 0, 14, L); }
     for (let i = 0; i < 9; i++) { const x = r() * L, y = r() * L, q = 50 + r() * 170, g = c.createRadialGradient(x, y, q * 0.2, x, y, q); g.addColorStop(0, `rgba(74,66,44,${0.05 + r() * 0.07})`); g.addColorStop(0.9, 'rgba(74,66,44,.06)'); g.addColorStop(1, 'rgba(74,66,44,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); } return f;
@@ -30,11 +30,14 @@ export class Cartina {
     if (o.fase === 'ondata') for (const z of G.orda.vivi) if (z.T.capo || o.restano <= 5) { c.fillStyle = '#B3261E'; c.beginPath(); c.arc(X(z.x), X(z.z), z.T.capo ? 11 : 8, 0, 7); c.fill(); }
     c.save(); c.translate(X(g.p.x), X(g.p.z)); c.rotate(-g.r); c.fillStyle = ADR; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -22); c.lineTo(15, 16); c.lineTo(0, 7); c.lineTo(-15, 16); c.closePath(); c.stroke(); c.fill(); c.restore();
   }
-  // mappa piccola, sempre visibile: nord in alto, chi gioca al centro (verde, con la direzione dello sguardo), nemici in rosso. Chi è oltre il bordo resta sul bordo, più piccolo
+  // mappa piccola, sempre visibile: gira con chi gioca, che sta al centro (verde) e guarda sempre verso l'alto. Nemici in rosso: chi è oltre il bordo resta sul bordo, più piccolo. La N segna il nord
   piccola(c, lato) {
-    const { G } = this, g = G.giocatore, p = g.p, m = lato / 2, k = m / VEDE, q = VEDE * K, orlo = m - 6; c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, lato, lato); c.drawImage(this.foglio, O + p.x * K - q, O + p.z * K - q, q * 2, q * 2, 0, 0, lato, lato);
+    const { G } = this, g = G.giocatore, p = g.p, m = lato / 2, k = m / VEDE, s = Math.sin(g.r), t = Math.cos(g.r); this.muta ||= this.stampa(false);
+    c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, lato, lato); c.save(); c.translate(m, m); c.rotate(g.r); c.scale(k / K, k / K); c.drawImage(this.muta, -O - p.x * K, -O - p.z * K); c.restore();
+    c.fillStyle = 'rgba(30,150,50,.38)'; c.beginPath(); c.moveTo(m, m); c.arc(m, m, 24, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fill();
+    const n = (m - 11) / Math.max(Math.abs(s), Math.abs(t)), nx = m + s * n, ny = m - t * n; c.fillStyle = INK; c.beginPath(); c.arc(nx, ny, 9, 0, 7); c.fill(); c.fillStyle = '#F0842F'; c.font = '700 15px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1);
     c.strokeStyle = 'rgba(12,13,11,.9)'; c.lineWidth = 1.2; const punto = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); };
-    for (const z of G.orda.vivi) { const x = (z.x - p.x) * k, y = (z.z - p.z) * k, f = Math.max(Math.abs(x), Math.abs(y)) / orlo, u = f > 1 ? 1 / f : 1; punto(m + x * u, m + y * u, (z.T.capo ? 6.5 : 4) * (f > 1 ? 0.7 : 1), '#E0281C'); }
-    c.save(); c.translate(m, m); c.rotate(-g.r); c.fillStyle = 'rgba(30,150,50,.38)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 24, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fill(); c.restore(); punto(m, m, 5.5, '#35C94A');
+    for (const z of G.orda.vivi) { const a = (z.x - p.x) * k, b = (z.z - p.z) * k, x = a * t - b * s, y = a * s + b * t, f = Math.max(Math.abs(x), Math.abs(y)) / (m - 6), u = f > 1 ? 1 / f : 1; punto(m + x * u, m + y * u, (z.T.capo ? 6.5 : 4) * (f > 1 ? 0.7 : 1), '#E0281C'); }
+    punto(m, m, 5.5, '#35C94A');
   }
 }
