@@ -14,7 +14,7 @@ Sparatutto in prima persona da giocare nel browser: ondate di zombie in una citt
   - Senza browser: `prova-mappa`, `prova-fisica`, `prova-suoni`, `prova-moto`, `prova-portamento` (passi e scatti degli zombie), `prova-marionetta` (corpi che cadono: devono fermarsi), `prova-mani` (nessuna mano deve scattare).
   - In Chrome: `prova-orda`, `prova-corpi`, `prova-armi`, `prova-effetti`.
 - Per guardare senza browser, con un disegnatore in puro Node (`vista.mjs`): `guarda-luoghi` (stanze e vie), `guarda-oggetti`, `guarda-corpi` (zombie in movimento), `prova-mani` con il nome di una foto. L'uso è in cima a ogni file. Se la foto di `guarda-luoghi` finisce in `.json`, prepara le stesse viste per Chrome: `node prova.mjs viste.json cartella`.
-- La prima riga di ogni copione dice che cosa controlla. Senza finestra il blocco del puntatore va imitato: vedi `copioni/vero.mjs`.
+- La prima riga di ogni copione dice che cosa controlla. Per le foto usa `scatto`, non `pag.screenshot`: `__C.avanti()` fa avanzare solo la logica e non ridisegna. Senza finestra il blocco del puntatore va imitato: vedi `copioni/vero.mjs`.
 - Nell'indirizzo: `?prova=gioco` comanda i fotogrammi da `window.__C` (`js/prove.js`), `?prova=vero` è il gioco normale più `__C`, `q=bassa|media|alta` forza la qualità.
 
 ## Struttura
