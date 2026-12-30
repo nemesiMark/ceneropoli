@@ -11,8 +11,8 @@ Il gioco è gratuito, non chiede un account e non raccoglie dati. Contiene viole
 ## Cosa serve
 
 - Un computer con mouse e tastiera. Il gioco non è adatto a telefoni e tablet.
-- Un browser aggiornato. La versione 1.1 è provata su Mac con Chrome. La 1.0 è provata anche con Firefox e con il motore di Safari. Edge usa lo stesso motore di Chrome, ma non è provato.
-- Circa 23 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
+- Un browser aggiornato. La versione 1.4 è provata su Mac con Chrome 159 e con il motore di Safari. La 1.0 è provata anche con Firefox. Edge usa lo stesso motore di Chrome, ma non è provato.
+- Circa 35 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
 
 Se il gioco va a scatti, apri le opzioni e scegli la qualità «Bassa». Il gioco abbassa da solo la risoluzione quando la scheda video non tiene il passo.
 
@@ -37,12 +37,13 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 | Clic destro | Mirare |
 | R | Ricaricare |
 | Rotella, 1–9, 0 | Cambiare arma |
+| Rotella o Z | Con l'ottica del fucile di precisione: cambiare ingrandimento |
 | Q | Arma precedente |
 | V | Colpo da mischia |
 | G | Lanciare o posare l'ordigno scelto. Per le difese: tieni premuto per vedere dove va, rilascia per posare |
 | T | Cambiare ordigno |
 | X | Far esplodere le cariche |
-| E | Usare, riparare, raccogliere la cassa |
+| E | Usare, riparare, raccogliere la cassa, salire sulle torri di guardia |
 | H | Kit medico |
 | F | Torcia |
 | N | Visore notturno |
@@ -54,11 +55,15 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 
 In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi. Le cartucce gialle sono munizioni, i rombi azzurri sono rottami. Un segno sbiadito con una freccia è a un piano più alto o più basso. La mappa gira con te: davanti a te è sempre in alto.
 
+Con M si apre la cartina grande. Mostra le munizioni, i rottami e le torri di guardia di tutta la città, con una legenda che spiega i segni.
+
 ## La città
 
 La città misura circa 480 metri per lato. Ha 240 edifici: in 54 si entra e si sale fino al tetto. Le zone sono centro, case popolari, vie dei negozi, zona industriale, ospedale, scuola, parco, campo militare e Piazza dell'Evacuazione.
 
 Ogni stanza è arredata secondo il suo uso: cucine, bagni, camere, uffici, corsie, aule, officine, negozi. Anche fuori ogni zona ha le sue cose: mercato, parco giochi, tombe, barelle davanti agli ospedali, ripari di fortuna sui tetti.
+
+Ventidue torri di guardia, di legno e di ferro, sono sparse in tutta la città. Vai davanti alla scaletta e premi E: sali da solo. W e S cambiano verso, Spazio lascia la presa. Dall'alto vedi lontano e spari con calma, ma alcuni zombie sanno salire.
 
 Gli zombie salgono le scale e si arrampicano sui veicoli: nessun posto è sicuro per sempre. Una barricata in una porta dà tempo. L'ora e il tempo atmosferico cambiano con le ondate, dal pomeriggio alla notte fino al mattino.
 
@@ -68,11 +73,11 @@ Gli zombie salgono le scale e si arrampicano sui veicoli: nessun posto è sicuro
 |---|---|---|
 | Vagante | subito | Lento. È il più comune |
 | Strisciante | dalla 2ª ondata | Basso e difficile da vedere |
-| Corridore | dalla 3ª | Veloce e fragile |
+| Corridore | dalla 3ª | Veloce e fragile. Sale sulle torri di guardia |
 | Gonfio | dalla 5ª | Scoppia quando muore: tienilo lontano |
-| Corazzato | dalla 6ª | Le protezioni fermano parte dei colpi |
+| Corazzato | dalla 6ª | Le protezioni fermano parte dei colpi. Sale sulle torri di guardia, ma piano |
 | Sputatore | dall'8ª | Colpisce da lontano |
-| Colosso | ogni 5 ondate | Molto resistente. Ogni tanto corre verso di te. I suoi colpi fanno molto danno e spingono indietro |
+| Colosso | ogni 5 ondate | Molto resistente. Ogni tanto corre verso di te. I suoi colpi fanno molto danno e spingono indietro. Scuote le torri di guardia e ferisce chi è in cima |
 
 La prima ondata ha 14 zombie, la quinta 48, la decima 118.
 
@@ -88,7 +93,7 @@ Ogni arma si migliora fino al livello 4: più danno, più colpi, ricarica più v
 | Pistola di servizio | già tua | Precisa alla testa |
 | Fucile a pompa | 550 | Fortissimo da vicino |
 | Mitraglietta | 850 | Ritmo altissimo, usa i colpi della pistola |
-| Fucile di precisione | 1500 | Attraversa cinque corpi in fila |
+| Fucile di precisione | 550 | Ottica da 4, 8 e 14 ingrandimenti. Attraversa cinque corpi in fila |
 | Fucile d'assalto | 1900 | Il più equilibrato |
 | Lanciafiamme | 2900 | Brucia interi gruppi |
 | Lanciagranate | 3700 | Sei granate nel tamburo |
@@ -136,13 +141,29 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 ## Crediti
 
 - **Three.js**, motore grafico, licenza MIT: https://threejs.org
-- **Poly Haven**, superfici, arredi, armi e veicoli di partenza, CC0: https://polyhaven.com
+- **Poly Haven**, superfici, piante, arredi, armi e veicoli di partenza, CC0: https://polyhaven.com
 - **MakeHuman**, corpi, mani e abiti di partenza, CC0: http://www.makehumancommunity.org
 - **100STYLE Dataset** di Ian Mason, Sebastian Starke e Taku Komura, movimenti, licenza CC BY 4.0: https://doi.org/10.1145/3522618. I movimenti sono stati tagliati, resi ciclici e adattati agli scheletri del gioco. Dati: https://zenodo.org/records/8127870
+- **Cleveland Museum of Art**, quadri e fotografie d'epoca nelle case, accesso libero, CC0: https://www.clevelandart.org/open-access. Dipinti di Frederick Gottwald, Jacob van Ruisdael, Ferdinand Georg Waldmüller, Thomas Cole, François LePage, Armand Guillaumin, William Beechey, Pierre-Auguste Renoir e Simon Verelst. Fotografie di Emil Tiedemann, Pascal Sébah, Andrés e Francisco Hernández, Jean-Baptiste Frénet e di autori sconosciuti. Le immagini sono state rimpicciolite, ingiallite e messe in cornice.
+- **Solar System Scope**, foto della Terra sul mappamondo, licenza CC BY 4.0: https://www.solarsystemscope.com/textures/. I colori sono stati cambiati.
+- **ISTAT**, confini delle regioni sulla carta d'Italia, tramite openpolis, licenza CC BY 4.0: https://github.com/openpolis/geojson-italy. Le linee sono state semplificate.
 - **Caratteri** Barlow, Barlow Condensed, Courier Prime, Caveat Brush, Lobster Two e Abril Fatface, licenza SIL OFL 1.1. Il testo è in `assets/caratteri/LICENZE.txt`.
-- Città, suoni, musica e gran parte degli arredi sono generati dal codice del gioco.
+- Alberi, torri di guardia e oggetti all'aperto sono fatti in Blender per il gioco. Città, suoni, musica e gran parte degli arredi sono generati dal codice.
 
 ## Versioni
+
+### 1.4 (30/12/2026)
+
+- **Cartina grande**: mostra munizioni, rottami e torri di guardia di tutta la città, con una legenda.
+- **Torri di guardia**: 22 torri con la scaletta, in tutta la città. Con E sali e spari dall'alto. Solo corridori e corazzati riescono a seguirti. Il colosso scuote la torre.
+- **Fucile di precisione**: costa 550 rottami, come il fucile a pompa. L'ottica ha tre ingrandimenti: 4, 8 e 14. Si cambiano con la rotella o con Z, e il mirino mostra quello in uso.
+- **Guanti**: le mani portano sempre guanti da lavoro completi, gialli, che si distinguono dalle armi.
+- **Suono**: uno zombie che muore ha un suono più grave e cupo.
+- **Alberi e piante**: rifatti in Blender. Platani, tigli, pini, lecci, cipressi, siepi, edera, felci ed erbacce, mossi dal vento.
+- **Oggetti all'aperto**: rifatti fontana, fioriere, tombe, tende, sacchi di sabbia, gabbioni, macerie e altri modelli.
+- **Case**: letti, coperte, materassi, manichini e orsetti hanno pieghe vere, calcolate in Blender. Alle pareti ci sono dipinti e fotografie d'epoca, un mappamondo e una carta d'Italia.
+- **Da vicino**: legno, ferro, stoffa, pelle e cemento mostrano la loro trama.
+- **Risoluzione automatica**: il gioco sceglie meglio quanto abbassarla. Prima, girando su sé stessi, poteva tornare al massimo proprio quando la scheda video faticava.
 
 ### 1.3 (30/12/2026)
 

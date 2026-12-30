@@ -3,6 +3,7 @@
 // Spazio del corpo: x a sinistra, y in alto, z in avanti, piedi a zero. lato: 1 sinistra, −1 destra.
 import { mq, gv, PADRE } from './corpi.js';
 import { distendi, arti } from './strisciare.js';
+import { SCOSTO } from './vedette.js';
 const TAU = Math.PI * 2, { sin, cos, sqrt, abs, min, max, hypot } = Math;
 export const lim = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const onda = (t) => 0.62 * sin(t) + 0.38 * sin(t * 1.73 + 1.3); // rumore liscio tra −1 e 1
@@ -81,8 +82,8 @@ function fuori(p, o, a, b, r) { // allontana un punto dall'asse tra a e b (posiz
 
 // ---------------------------------------------------------------- la schiena, prima di mettere in fila le ossa
 // A: che cosa chiede l'azione del momento (attacco, uscita dal suolo, scavalcamento). Le braccia hanno un punto da raggiungere, un peso e una tensione
-const A = { chino: 0, torce: 0, storto: 0, testa: 0, bocca: 0, avanti: 0, giu: 0, bacino: 0, m: [{ x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }, { x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }], gambe: 0, su: [0, 0] };
-function pulisci() { A.chino = A.torce = A.storto = A.testa = A.bocca = A.avanti = A.giu = A.bacino = A.gambe = A.su[0] = A.su[1] = 0; for (const m of A.m) m.w = m.ton = m.apre = 0; }
+const A = { chino: 0, torce: 0, storto: 0, testa: 0, bocca: 0, avanti: 0, giu: 0, bacino: 0, m: [{ x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }, { x: 0, y: 0, z: 0, w: 0, ton: 0, apre: 0 }], gambe: 0, su: [0, 0], pie: 0, pp: [[0, 0, 0], [0, 0, 0]] };
+function pulisci() { A.chino = A.torce = A.storto = A.testa = A.bocca = A.avanti = A.giu = A.bacino = A.gambe = A.pie = A.su[0] = A.su[1] = 0; for (const m of A.m) m.w = m.ton = m.apre = 0; }
 export const chiave = (f, ...l) => { let i = 0; while (i < l.length - 2 && f > l[i + 2]) i += 2; if (i >= l.length - 2) return l[l.length - 1]; const t = lim((f - l[i]) / (l[i + 2] - l[i]), 0, 1); return mix(l[i + 1], l[i + 3], t * t * (3 - 2 * t)); }; // valori ai tempi dati, con passaggi dolci
 const mano = (i, x, y, z, w, ton, apre = 0) => { const m = A.m[i]; m.x = x; m.y = y; m.z = z; m.w = w; m.ton = ton; m.apre = apre; };
 function azione(z, g, d) { // riempie A. Le misure sono nello spazio del corpo, in metri prima della scala
@@ -107,6 +108,13 @@ function azione(z, g, d) { // riempie A. Le misure sono nello spazio del corpo, 
   if (z.stato === 'esce' && !z.terra) { // prima le mani cercano l'aria, poi si puntano a terra, tirano fuori il petto e infine le gambe
     const f = min(1, z.t / z.durEsce), su = chiave(f, 0, -1.92, 0.14, -1.62, 0.32, -1.5, 0.46, -1.12, 0.58, -1.02, 0.74, -0.52, 0.86, -0.4, 1, 0), punta = ss(0.24, 0.38, f), via = ss(0.8, 0.98, f), sm = onda(z.m.t * 5) * 0.05; A.giu = su; A.gambe = ss(0.6, 0.78, f); A.chino = chiave(f, 0, -0.1, 0.3, 0, 0.46, 0.55, 0.62, 0.42, 0.78, 0.72, 1, 0); A.testa = chiave(f, 0, -0.5, 0.34, -0.35, 0.6, -0.55, 0.8, -0.4, 1, 0); A.torce = 0.2 * sin(f * 11) * (1 - via); A.bocca = 0.3 * (1 - via);
     for (let j = 0; j < 2; j++) { const l = j ? -1 : 1, q = j === (z.seme * 5 & 1) ? 0.07 : 0, p = ss(0.24 + q, 0.38 + q, f); mano(j, l * mix(0.2 + sm, 0.36, p), mix(1.98 + sm * 2, 0.05 - su, p), mix(0.12 - sm, 0.4, p), 1 - ss(0.78 + q, 0.95, f), 0.85, mix(0.5, 1, p)); } A.su[z.seme * 5 & 1] = 0.16 * sin(ss(0.72, 0.98, f) * Math.PI) * (punta ? 1 : 0);
+  }
+  if (z.stato === 'scala' && !z.terra) { // mani e piedi passano da un piolo a quello due più su, in croce; sopra il piano le mani tengono i montanti
+    const T = z.torre.T, p = T.passo, e = 1 - ss(T.alto - 0.1, T.alto + 0.5, z.q), av = (h) => (SCOSTO + (h - z.q) * (T.zp - T.zc) / T.alto) / k; A.chino = 0.1 * e; A.testa = -0.25 * e; A.bacino = 0.06 * e; A.pie = e;
+    for (let j = 0; j < 2; j++) {
+      const l = j ? -1 : 1, f = (z.q - p / 2) / (2 * p) + j / 2, n = Math.floor(f), s_ = ss(0.58, 1, f - n), h = min((2 * (n + s_) + 6 - j) * p, T.alto + 0.86); mano(j, l * (h > T.alto ? 0.23 : 0.17), (h - z.q) / k, av(h) - 0.1 * sin(s_ * Math.PI), e, 1, 0.8);
+      const f2 = z.q / (2 * p) + (1 - j) / 2, n2 = Math.floor(f2), s2 = ss(0.58, 1, f2 - n2), h2 = max(0, (2 * (n2 + s2) + j) * p), q = A.pp[j]; q[0] = l * 0.1; q[1] = (h2 - z.q) / k + z.v.J[(j ? 19 : 16) * 3 + 1]; q[2] = av(h2) - 0.13 - 0.08 * sin(s2 * Math.PI);
+    }
   }
   if (z.stato === 'scavalca' && !z.terra) { // le mani si appoggiano sull'ostacolo, le gambe passano una alla volta
     const f = min(1, z.t / z.dur), w1 = ss(0, 0.16, f) * (1 - ss(0.6, 0.86, f)), h = (z.sy + z.presa - z.y) / k, av = lim(mix(0.55, -0.35, f), -0.3, 0.6); for (let j = 0; j < 2; j++) mano(j, (j ? -1 : 1) * 0.27, max(0.35, h), av, w1, 0.85, 1); A.su[0] = 0.5 * ss(0.1, 0.36, f) * (1 - ss(0.58, 0.84, f)); A.su[1] = 0.5 * ss(0.3, 0.55, f) * (1 - ss(0.76, 0.98, f)); A.gambe = 0;
@@ -196,9 +204,9 @@ function gambe(z, m, c, O, P, dt, vicino, nuovo, cs, sn, F, d) {
     else if (tocca) { if (!f.fermo) { f.fermo = true; f.x = X + f.ex; f.z = Z + f.ez; f.r = z.r + f.er; } f.ex = f.x - X; f.ez = f.z - Z; f.er = ango(f.r - z.r); if (hypot(f.ex, f.ez) > lon || abs(f.er) > 0.55) { f.fermo = false; if (quieto > 0.4) { f.k = 0; f.ax = f.ex; f.az = f.ez; f.ar = f.er; } else { const s = min(1, lon / hypot(f.ex, f.ez)); f.ex *= s * 0.96; f.ez *= s * 0.96; f.er = lim(f.er, -0.55, 0.55) * 0.96; } } } else { f.fermo = false; const s = Math.exp(-dt * 11); f.ex *= s; f.ez *= s; f.er *= s; }
     const ap = d < 18 ? F.appoggio(X + f.ex, Z + f.ez, z.y + 0.5, 0.06).y - z.y : 0, h = ap < -0.6 ? 0 : ap; f.y += lim((h - f.y) * min(1, dt * (tocca ? 22 : 13)), -3.2 * dt, 3.2 * dt);
   }
-  const y0 = m.te[0].y, y1 = m.te[1].y, bas = piedi ? min(0, y0, y1) : 0; m.piano += (bas - m.piano) * min(1, dt * 12); giu -= m.piano / k; if (A.gambe > 0) giu = 0; const muove = giu > 0.002 || m.piega > 0 || piedi || allunga !== 1 || A.gambe > 0 || A.su[0] + A.su[1] > 0; if (giu) for (let i = 0; i < 20; i++) if (i !== 16 && i !== 19) P[i * 3 + 1] -= giu; if (!muove) return;
+  const y0 = m.te[0].y, y1 = m.te[1].y, bas = piedi ? min(0, y0, y1) : 0; m.piano += (bas - m.piano) * min(1, dt * 12); giu -= m.piano / k; if (A.gambe > 0 || A.pie > 0) giu = 0; const muove = giu > 0.002 || m.piega > 0 || piedi || allunga !== 1 || A.gambe > 0 || A.su[0] + A.su[1] > 0 || A.pie > 0; if (giu) for (let i = 0; i < 20; i++) if (i !== 16 && i !== 19) P[i * 3 + 1] -= giu; if (!muove) return;
   for (let i = 0; i < 2; i++) {
-    const h = i ? 17 : 14; if (z.persi & (1 << h)) continue; const f = m.te[i], H = h * 3, K = H + 3, N = H + 6, La = lungo(V_, h + 1), Lb = lungo(V_, h + 2), ex = (cs * f.ex - sn * f.ez) / k, ez = (sn * f.ex + cs * f.ez) / k; let tx = P[N] + ex, ty = f.y0 + f.y / k + A.su[i] + (f.k < 1 ? 0.055 * sin(f.k * Math.PI) : 0), tz = P[N + 2] + ez + A.su[i] * 0.25; if (A.gambe > 0) ty = mix(ty, max(ty, -A.giu + V_.J[N + 1] + A.su[i]), A.gambe);
+    const h = i ? 17 : 14; if (z.persi & (1 << h)) continue; const f = m.te[i], H = h * 3, K = H + 3, N = H + 6, La = lungo(V_, h + 1), Lb = lungo(V_, h + 2), ex = (cs * f.ex - sn * f.ez) / k, ez = (sn * f.ex + cs * f.ez) / k; let tx = P[N] + ex, ty = f.y0 + f.y / k + A.su[i] + (f.k < 1 ? 0.055 * sin(f.k * Math.PI) : 0), tz = P[N + 2] + ez + A.su[i] * 0.25; if (A.gambe > 0) ty = mix(ty, max(ty, -A.giu + V_.J[N + 1] + A.su[i]), A.gambe); if (A.pie > 0) { const w_ = A.pp[i]; tx = mix(tx, w_[0], A.pie); ty = mix(ty, w_[1], A.pie); tz = mix(tz, w_[2], A.pie); }
     let x = tx - P[H], y = ty - P[H + 1], w = tz - P[H + 2], q = hypot(x, y, w); const mx = (La + Lb) * 0.996; if (q > mx) { x *= mx / q; y *= mx / q; w *= mx / q; q = mx; tx = P[H] + x; ty = P[H + 1] + y; tz = P[H + 2] + w; } if (q < 0.05) { x = 0; y = -0.05; w = 0.01; q = 0.051; } DM[0] = x / q; DM[1] = y / q; DM[2] = w / q; const mn = (La + Lb) * 0.42; if (q < mn) { q = mn; tx = P[H] + DM[0] * q; ty = P[H + 1] + DM[1] * q; tz = P[H + 2] + DM[2] * q; } // il ginocchio non si chiude oltre i 130 gradi
     DU[0] = P[K] - P[H]; DU[1] = P[K + 1] - P[H + 1]; DU[2] = P[K + 2] - P[H + 2]; unita(DU); gv(DF, 0, O, (h + 1) * 4, V_.D[N], V_.D[N + 1], V_.D[N + 2]); unita(DF); gv(PA, 0, O, h * 4, 0, -0.4, 1); PA[0] += sin(m.piedi[i] * (i ? -1 : 1)) * 0.3; if (perp(PA, DM) < 1e-3) { PA[0] = 0; PA[1] = 0; PA[2] = 1; perp(PA, DM); }
     const ca = lim((La * La + q * q - Lb * Lb) / (2 * La * q), -1, 1), sa = sqrt(1 - ca * ca); for (let e = 0; e < 3; e++) HH[e] = DM[e] * ca + PA[e] * sa; breve(Q1, DU[0], DU[1], DU[2], HH[0], HH[1], HH[2]); mq(O, h * 4, Q1, 0, O, h * 4); P[K] = P[H] + HH[0] * La; P[K + 1] = P[H + 1] + HH[1] * La; P[K + 2] = P[H + 2] + HH[2] * La; HH[0] = tx - P[K]; HH[1] = ty - P[K + 1]; HH[2] = tz - P[K + 2]; unita(HH); breve(Q1, DF[0], DF[1], DF[2], HH[0], HH[1], HH[2]); mq(O, h * 4 + 4, Q1, 0, O, h * 4 + 4); P[N] = tx; P[N + 1] = ty; P[N + 2] = tz; if (abs(f.er) > 0.002) { asse(Q1, 0, 1, 0, f.er); mq(O, h * 4 + 8, Q1, 0, O, h * 4 + 8); }

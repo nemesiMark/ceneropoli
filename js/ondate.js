@@ -6,10 +6,11 @@ import { U } from './materiali.js';
 
 const rf = (a, b) => a + Math.random() * (b - a), sc = (l) => l[Math.floor(Math.random() * l.length)], lim = (x, a, b) => (x < a ? a : x > b ? b : x), INF = 65535;
 export const PAUSA = 75, PRIMA = 45, MOMENTO = [0, 0, 1, 2, 3, 3, 4, 5];
-const NOVITA = { 1: 'Mira alla testa.', 2: 'Alcuni strisciano a terra: guarda in basso.', 3: 'Alcuni corrono.', 5: 'Arriva un colosso. I gonfi scoppiano: tienili lontani.', 6: 'Arrivano i corazzati: sul petto i colpi rimbalzano.', 8: 'Gli sputatori lanciano acido da lontano: mettiti al riparo.' };
+const NOVITA = { 1: 'Mira alla testa.', 2: 'Alcuni strisciano a terra: guarda in basso.', 3: 'Alcuni corrono, e salgono le scalette delle torri.', 5: 'Arriva un colosso. I gonfi scoppiano: tienili lontani.', 6: 'Arrivano i corazzati: sul petto i colpi rimbalzano. Salgono anche le scalette.', 8: 'Gli sputatori lanciano acido da lontano: mettiti al riparo.' };
 // che cosa si trova, secondo la stanza: quote di probabilità
 const COMUNE_ = { rottami: 6, munizioni: 3.4, kit: 0.5, granata: 0.9, molotov: 0.7, esca: 0.35, carica: 0.25 };
 const ZONE = {
+  torretta: { munizioni: 7, rottami: 2, granata: 1.6, kit: 1 },
   corsia: { kit: 4, rottami: 4, munizioni: 1 }, ambulatorio: { kit: 6, rottami: 2, munizioni: 1 }, bagno: { kit: 2.2, rottami: 4, munizioni: 1 }, militare: { munizioni: 6, granata: 4, carica: 2, mina: 2 }, viadotto: { munizioni: 4, rottami: 3, granata: 2, mina: 1 },
   officina: { rottami: 6, molotov: 2, mina: 1.2, munizioni: 1.5, carica: 0.8 }, magazzino: { rottami: 6, munizioni: 2.5, mina: 1, molotov: 1, carica: 0.7 }, ripostiglio: { rottami: 6, munizioni: 2.5, molotov: 1, mina: 0.6 }, cucina: { rottami: 4, molotov: 3, munizioni: 1.5, kit: 0.4 }, negozio: { rottami: 5, munizioni: 3, kit: 1.5, esca: 1 },
   tetto: { munizioni: 5, granata: 2.4, rottami: 3, kit: 1.4, esca: 1.4, carica: 1, mina: 1 }, aula: { rottami: 6, munizioni: 2, esca: 1.2 },
@@ -45,9 +46,9 @@ export class Ondate {
   entrata(da, a) {
     const { NAV, M, F, giocatore: g } = this.G, p = g.p, D = NAV.dist, o = g.occhio, sr = Math.sin(g.r), cr = Math.cos(g.r); let b = -1, bs = -1e9, n = 0;
     for (let t = 0; t < 90 && n < 14; t++) {
-      const an = rf(0, 6.2832), q = Math.sqrt(rf(da * da, a * a)), x = Math.floor(p.x + Math.cos(an) * q), z = Math.floor(p.z + Math.sin(an) * q); if (x < 2 || z < 2 || x > S - 3 || z > S - 3) continue; const c = z * S + x; let k = -1, m = 0; for (let f = 0; f < LIV; f++) { const i = f * N2 + c; if (NAV.quota[i] > -5 && !M.blocco[i] && D[i] < 200 && D[i] > 12 && Math.random() * ++m < 1) k = i; } if (k < 0) continue;
+      const an = rf(0, 6.2832), q = Math.sqrt(rf(da * da, a * a)), x = Math.floor(p.x + Math.cos(an) * q), z = Math.floor(p.z + Math.sin(an) * q); if (x < 2 || z < 2 || x > S - 3 || z > S - 3) continue; const c = z * S + x; let k = -1, m = 0; for (let f = 0; f < LIV; f++) { const i = f * N2 + c; if (NAV.quota[i] > -5 && !M.blocco[i] && D[i] < (p.torre ? 260 : 200) && D[i] > 12 && Math.random() * ++m < 1) k = i; } if (k < 0) continue;
       const y = NAV.quota[k], X = x + 0.5 - p.x, Z = z + 0.5 - p.z, dietro = -X * sr - Z * cr < 0; if (!(dietro && q > 30) && F.libera(o.x, o.y, o.z, x + 0.5, y + 1.3, z + 0.5, 1.6)) continue; n++;
-      const s = rf(0, 0.9) + (M.edDi[c] ? 0.35 : 0) - Math.abs(D[k] - 48) / 55; if (s > bs) { bs = s; b = k; }
+      const s = rf(0, 0.9) + (M.edDi[c] ? 0.35 : 0) - Math.abs(D[k] - (p.torre ? 75 : 48)) / 55; if (s > bs) { bs = s; b = k; }
     } return b;
   }
   aTerra(da, a) { // cella all'aperto da cui emergono, anche in vista
@@ -55,13 +56,13 @@ export class Ondate {
   }
   posti(k, n) { const { NAV, M } = this.G, D = NAV.dist, l = [k], visti = new Set(l); for (let i = 0; i < l.length && l.length < n * 3; i++) for (let d = 0; d < 4; d++) { if (NAV.vic[l[i] * 4 + d] & 16) continue; const q = NAV.vicino(l[i], d); if (q >= 0 && !visti.has(q) && !M.blocco[q] && D[q] < INF) { visti.add(q); l.push(q); } } return l; }
   gruppo(n) {
-    const { G } = this, { NAV, orda, M } = G, forza = 1 + (this.n - 1) * 0.08, vel = 1 + Math.min(0.28, (this.n - 1) * 0.014), danno = 1 + Math.min(1, (this.n - 1) * 0.04); let k = Math.random() < 0.13 && this.n > 1 ? this.aTerra(14, 34) : -1, esce = k >= 0; if (k < 0) k = this.entrata(24, 70); if (k < 0) k = this.entrata(10, 34); if (k < 0) { k = this.aTerra(12, 34); if (k < 0) k = this.aTerra(4, 14); esce = true; } if (k < 0) return;
+    const { G } = this, { NAV, orda, M } = G, forza = 1 + (this.n - 1) * 0.08, vel = 1 + Math.min(0.28, (this.n - 1) * 0.014), danno = 1 + Math.min(1, (this.n - 1) * 0.04); let k = Math.random() < 0.13 && this.n > 1 ? this.aTerra(14, 34) : -1, esce = k >= 0; if (k < 0 && G.giocatore.p.torre) k = this.entrata(36, 130); if (k < 0) k = this.entrata(24, 70); if (k < 0) k = this.entrata(10, 34); if (k < 0) { k = this.aTerra(12, 34); if (k < 0) k = this.aTerra(4, 14); esce = true; } if (k < 0) return;
     const l = this.posti(k, n); for (let i = 0; i < n && this.coda.length; i++) { const q = l[Math.min(l.length - 1, i * 2)], c = q % N2, x = c % S + rf(0.3, 0.7), z = Math.floor(c / S) + rf(0.3, 0.7), y = NAV.quota[q], tipo = this.coda[0], e = esce && tipo !== 'colosso', b = orda.crea(tipo, x, y, z, { forza: tipo === 'colosso' ? 1 + (this.n - 5) * 0.09 : forza, vel, danno, esce: e }); if (!b) break; this.coda.shift(); if (e) this.emerge(x, y, z); if (tipo === 'colosso') G.eff.fra(1.5, () => { if (b.vita > 0) { G.suono('ruggito', b.x, b.y + 2, b.z, 1, 0.9); G.avviso('Un colosso è entrato nel quartiere', 'no'); } }); }
   }
   emerge(x, y, z) { const { eff } = this.G, su = () => { eff.frammenti(x, y + 0.05, z, 0, 1, 0, 5, [0.16, 0.14, 0.12], 2.6, 0.035); eff.fumo(x, y + 0.1, z, 2, { c: [0.24, 0.21, 0.18], d: 0.3, dv: 0.7, a: 0.35, t: 1.4, s: 0.5, su: 0.5 }); }; eff.mac.metti(MAC.SPORCO, x, y + 0.01, z, 0, 1, 0, 0.85); for (let i = 0; i < 8; i++) eff.fra(i * 0.24 + rf(0, 0.1), su); this.G.suono('emerge', x, y, z, 0.7, rf(0.85, 1.1)); }
   // chi resta lontano e fuori vista troppo a lungo rientra da un punto più vicino
   lontani(dt) {
-    const { orda, NAV } = this.G, pochi = this.restano <= 5; let n = 0; for (const z of orda.vivi) { const via = z.stato === 'insegue' && !z.visto && (z.dist > 115 || (pochi && z.d > 42) || z.fermo > 5) && z.d > 22; z.tVia = via ? (z.tVia || 0) + dt : 0; if (z.tVia < (pochi ? 7 : 12) || n > 3) continue; const k = this.entrata(16, pochi ? 36 : 55); if (k < 0) continue; n++; const c = k % N2; Object.assign(z, { x: c % S + 0.5, y: NAV.quota[k], z: Math.floor(c / S) + 0.5, vy: 0, nodo: k, fermo: 0, tVia: 0, att: null, noDir: 0 }); z.ux = z.x; z.uz = z.z; }
+    const { orda, NAV } = this.G, pochi = this.restano <= 5, su = this.G.giocatore.p.torre; let n = 0; for (const z of orda.vivi) { const via = z.stato === 'insegue' && !z.visto && (z.dist > (su ? 230 : 115) || (pochi && z.d > (su ? 80 : 42)) || z.fermo > 5) && z.d > 22; z.tVia = via ? (z.tVia || 0) + dt : 0; if (z.tVia < (pochi ? 7 : 12) || n > 3) continue; const k = this.entrata(su ? 28 : 16, su ? 75 : pochi ? 36 : 55); if (k < 0) continue; n++; const c = k % N2; Object.assign(z, { x: c % S + 0.5, y: NAV.quota[k], z: Math.floor(c / S) + 0.5, vy: 0, nodo: k, fermo: 0, tVia: 0, att: null, noDir: 0 }); z.ux = z.x; z.uz = z.z; }
   }
 
   // ---------------------------------------------------------------- eventi degli zombie
@@ -76,6 +77,7 @@ export class Ondate {
       morde: (z) => { const { giocatore: g } = G; if (g.feri(z.danno, z.x, z.z, 'morso') > 0 || g.immortale) { G.suonoQui('morso', 0.8, rf(0.9, 1.1)); if (z.T.capo) { eff.scossa = Math.max(eff.scossa, 0.8); const dx = g.p.x - z.x, dz = g.p.z - z.z, l = Math.hypot(dx, dz) || 1; g.vx += dx / l * 7; g.vz += dz / l * 7; } } },
       manca: (z) => { if (z.d < 12) G.suono('fendente', z.x, z.y + 1.2, z.z, 0.35, 0.7); },
       colpisceDifesa: (z, D) => G.lotta.colpita(D, z.danno * (z.T.capo ? 4.5 : 1.7), z),
+      scuote: (z, v) => { const { giocatore: g } = G; G.suono(v.T.suono === 'legno' ? 'crollo' : 'impMetallo', v.x, v.y + 1.5, v.z, 0.8, 0.7); if (g.p.torre !== v) return; eff.scossa = Math.max(eff.scossa, 0.75); g.mGiu.v -= 0.8; g.feri(3, z.x, z.z, 'morso'); }, // il colosso non sale, ma da lassù si balla
       sputa: (z) => this.sputa(z), carica: (z) => this.voce(z, 'ruggito', 1),
       elmo: (z, rotto) => { const [x, y, w] = testa(z); eff.scintille(x, y, w, 0, 0.6, 0, rotto ? 12 : 5, 4); if (rotto) { eff.frammenti(x, y + 0.1, w, 0, 1, 0, 9, [0.09, 0.1, 0.08], 3, 0.045); G.avviso?.('Elmo rotto', 'si'); } G.suono('impMetallo', x, y, w, rotto ? 1 : 0.6, rotto ? 0.8 : 1.3); },
       stacca: (z, osso, dx = 0, dy = 0, dz = 0) => { const i = osso * 3; eff.sangue(z.P[i], z.P[i + 1], z.P[i + 2], dx, 0.5, dz, 2); if (z.d < 30) G.suono('strappo', z.P[i], z.P[i + 1], z.P[i + 2], 0.7, rf(0.9, 1.1)); },
@@ -104,7 +106,7 @@ export class Ondate {
   // ---------------------------------------------------------------- oggetti da raccogliere
   lascia(tipo, x, y, z, f) { const { motore, F, M } = this.G, [t, s] = MODELLO[tipo], Y = F.appoggio(x, z, y + 0.6, 0.05).y; if (Y < -20) return; const giace = tipo === 'granata', o = { t, x, y: Y + (giace ? 0.045 : 0), z, r: rf(0, 6.283), s, ix: 0, iz: giace ? 1.45 : 0, f: f ?? (M.edDi[Math.floor(z) * S + Math.floor(x)] ? Math.max(0, Math.floor((Y + 0.2) / 3.3)) : -1), tinta: 0 }; if (!motore.oggetti.aggiungi(o)) return; const q = { tipo, x, y: Y, z, o, nato: this.tB || 0 }; this.oggetti.push(q); return q; }
   semina() { // a ogni pausa cambia ciò che si trova in giro, ma non sotto gli occhi di chi gioca
-    const { M, giocatore: g, motore } = this.G, p = g.p; this.oggetti = this.oggetti.filter((o) => { const via = Math.hypot(o.x - p.x, o.z - p.z) > 30; if (via) motore.oggetti.togli(o.o); return !via; }); const l = M.bottini, n = 300; for (let i = 0, t = 0; i < n && t < 3000; t++) { const b = l[Math.floor(Math.random() * l.length)], d = Math.hypot(b.x - p.x, b.z - p.z); if (d < 7 || (d < 24 && this.n) || this.oggetti.some((o) => Math.abs(o.x - b.x) < 1 && Math.abs(o.z - b.z) < 1 && Math.abs(o.y - b.y) < 1)) continue; if (this.lascia(pesca(ZONE[b.zona] || COMUNE_), b.x, b.y, b.z, b.ed ? b.f : -1)) i++; }
+    const { M, giocatore: g, motore } = this.G, p = g.p; this.oggetti = this.oggetti.filter((o) => { const via = Math.hypot(o.x - p.x, o.z - p.z) > 30; if (via) motore.oggetti.togli(o.o); return !via; }); const l = M.bottini, n = 300, occupato = (b) => this.oggetti.some((o) => Math.abs(o.x - b.x) < 1 && Math.abs(o.z - b.z) < 1 && Math.abs(o.y - b.y) < 1); for (const b of l) if (b.zona === 'torretta' && Math.random() < 0.6 && Math.hypot(b.x - p.x, b.z - p.z) > 12 && !occupato(b)) this.lascia(pesca(ZONE.torretta), b.x, b.y, b.z, -1); for (let i = 0, t = 0; i < n && t < 3000; t++) { const b = l[Math.floor(Math.random() * l.length)], d = Math.hypot(b.x - p.x, b.z - p.z); if (d < 7 || (d < 24 && this.n) || this.oggetti.some((o) => Math.abs(o.x - b.x) < 1 && Math.abs(o.z - b.z) < 1 && Math.abs(o.y - b.y) < 1)) continue; if (this.lascia(pesca(ZONE[b.zona] || COMUNE_), b.x, b.y, b.z, b.ed ? b.f : -1)) i++; }
   }
   passoOggetti(dt) {
     const { G } = this, { giocatore: g, eff } = G, p = g.p; this.tPieno = Math.max(0, this.tPieno - dt); this.tB = (this.tB || 0) + dt; this.tBrillo -= dt; const brilla = this.tBrillo <= 0; if (brilla) this.tBrillo = 0.14;

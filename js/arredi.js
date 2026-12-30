@@ -5,6 +5,8 @@ import { MIS } from './misure.js';
 import { S, H, N2, B, rum } from './mappa.js';
 import { creaStanze } from './stanze.js';
 import { creaFuori } from './fuori.js';
+import { torrette } from './vedette.js';
+const VARIANTI = { quadroPaese: 4, quadroRitratto: 3, quadroFiori: 2, fotoFamiglia: 5, cuscini: 3 }; // quante versioni ha ogni oggetto (quadroPaese, quadroPaese2, …): le preparano strumenti/mobili-quadri.mjs e mobili.mjs
 
 export function ARREDI(M, { R, ri, rf, sc, pr }) {
   const { cel, pun, bu, bv, C, collina } = M.fn, { pav, blocco, suolo, hT, edDi, pieno, stanzaDi } = M;
@@ -87,8 +89,8 @@ export function ARREDI(M, { R, ri, rf, sc, pr }) {
     else if (a.tipo === 'cortile') { for (let i = 0; i < Math.floor(w * d / 60); i++) { const x = rf(a.x0 + 2, a.x1 - 2), z = rf(a.z0 + 2, a.z1 - 2); if (libera(x, z, 0, 0.6, 0.6)) M.alberi.push({ x, z, h: rf(5, 9), v: ri(0, 3) }); } }
     M.bottini.push({ x: a.x0 + w / 2 + rf(-3, 3), y: 0, z: a.z0 + d / 2 + rf(-3, 3), f: 0, ed: 0, zona: 'aperto', terra: true });
   }
-  const fuoriCasa = creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo, tendone }); fuoriCasa.luoghi();
-  for (const a of M.alberi) if (dentro(a.x, a.z)) { a.y = quota(a.x, a.z); urto(a.x, a.z, 0, 0.16, 0.16, a.y, a.y + 4, 'legno'); }
+  M.vedette = []; const fuoriCasa = creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo, tendone }); fuoriCasa.luoghi();
+  for (const a of M.alberi) if (dentro(a.x, a.z)) { a.y = quota(a.x, a.z); urto(a.x, a.z, 0, 0.19, 0.19, a.y, a.y + 4, 'legno'); }
    // confine: container e blocchi alla fine delle strade, macerie sul resto
   for (let k = 0; k < 4; k++) for (let q = 3; q < S - 3; q += rf(5.5, 7.5)) { const r = k < 2 ? 0 : Math.PI / 2, o = rf(0.6, 1.4), x = k === 0 ? o : k === 1 ? S - o : q, z = k === 2 ? o : k === 3 ? S - o : q; if (pr(0.42)) { const n = pr(0.5) ? 2 : 1; for (let i = 0; i < n; i++) M.container.push({ x, y: i * 2.6 - 0.12, z, r: r + rf(-0.06, 0.06), l: 6.06, tinta: sc([16, 17, 18, 19, 20, 21, 22]) }); } else collina(x, z, rf(3.6, 5), rf(1.8, 3.2), k * 90 + q); }
 
@@ -98,6 +100,8 @@ export function ARREDI(M, { R, ri, rf, sc, pr }) {
   for (const s of M.stanze) if (s?.negozio && s.v1 === M.edifici[s.ed].P) { const w = Math.min(4.6, s.u1 - s.u0 - 0.7); M.scritte.push({ e: s.ed, u: (s.u0 + s.u1) / 2, y: 2.95, w, h: 0.62 * w / 4.6, testo: s.negozio, insegna: true }); } // l'insegna dice che cosa si vende dentro
   const NOMI = { albergo: ['HOTEL CENTRALE', 'ALBERGO ROMA', 'PENSIONE AURORA', 'GRAND HOTEL EUROPA', 'HOTEL MIRAVALLE', 'ALBERGO DEL PONTE'], ospedale: ['OSPEDALE CIVILE'], scuola: ['SCUOLA MEDIA'], fabbrica: ['OFFICINE MECCANICHE'] }, usati = {}; for (const e of M.vis) { const l = NOMI[e.uso]; if (!l || e.n < 2) continue; const i = usati[e.uso] = (usati[e.uso] ?? -1) + 1; M.scritte.push({ e: e.id, u: e.L / 2, y: 6.6, w: 6.4, h: 0.86, testo: l[i % l.length], insegna: true }); }
   M.macchie = []; for (let i = 0; i < 520; i++) { const x = rf(3, S - 3), z = rf(3, S - 3), k = C(Math.floor(x), Math.floor(z)); if (pieno[k]) continue; if (edDi[k]) { const e = M.edifici[edDi[k]], f = ri(0, e.n - 1); if (pav[f * N2 + k] && !blocco[f * N2 + k]) M.macchie.push([x, f * H, z, rf(0.5, 1.5), rf(0, 6.28), ri(0, 3)]); } else if (hT[Math.floor(z) * (S + 1) + Math.floor(x)] < 0.02 && hT[Math.ceil(z) * (S + 1) + Math.ceil(x)] < 0.02) M.macchie.push([x, quota(x, z), z, rf(0.6, 2.2), rf(0, 6.28), ri(0, 3)]); }
-  fuoriCasa.facciate();
+  fuoriCasa.facciate(); torrette(M, { quota, strada, ogg, urto });
+  // quadri, foto e cuscini: più versioni con la stessa misura. Le stanze si riempiono una alla volta, quindi contando le copie due vicine non sono mai uguali
+  const conta = {}; for (const o of M.oggetti) { const n = VARIANTI[o.t]; if (!n) continue; const k = (conta[o.t] = (conta[o.t] ?? -1) + 1) % n; if (k) o.t += k + 1; }
   M.quotaBase = quota;
 }

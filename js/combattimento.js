@@ -43,7 +43,7 @@ export class Lotta {
   // ---------------------------------------------------------------- inventario
   nuova(primo) {
     if (!primo) this.sgombera(); this.armi = new Map([['piede', { liv: 1, colpi: 0 }], ['pistola', { liv: 1, colpi: ARMI.pistola.colpi }]]); this.mun = {}; for (const [k, m] of Object.entries(MUNIZIONI)) this.mun[k] = m.inizio || 0; this.ordigni = {}; for (const k of ORDINE) this.ordigni[k] = 0; this.ordigni.granata = 2; this.kit = 1;
-    Object.assign(this, { scelta: 'pistola', ultima: 'piede', ordigno: 'granata', stat: { spari: 0, aSegno: 0, teste: 0, uccisioni: 0 }, memo: {} }); this.riposo(); this.G.mano.voluta = null; this.G.mano.scegli('pistola'); this.G.mano.sangue = {};
+    Object.assign(this, { scelta: 'pistola', ultima: 'piede', ordigno: 'granata', stat: { spari: 0, aSegno: 0, teste: 0, uccisioni: 0 }, memo: {}, zoom: 0, ingr: 4 }); this.riposo(); this.G.mano.voluta = null; this.G.mano.scegli('pistola'); this.G.mano.sangue = {};
   }
   riposo() { Object.assign(this, { tSparo: 9, tColpo: 0, anticipo: 0, calore: 0, apertura: 1, tLama: 0, ric: null, tVuoto: 0, corsaF: 0, nImp: 0, annulla: false }); }
   d(id) { const a = this.armi.get(id), l = a ? a.liv : 1, k = id + l; return (this.memo[k] ||= dati(id, l)); }
@@ -79,16 +79,20 @@ export class Lotta {
   passo(dt) {
     const { G } = this, { giocatore: g, mano, com } = G; this.tSparo += dt; this.tVuoto += dt; this.tLama = Math.max(0, this.tLama - dt); this.anticipo = Math.max(0, this.anticipo - dt); this.calore = Math.max(0, this.calore - dt * 2.4); this.nImp = 0; this.soffia = false;
     const d = this.d(this.scelta), m = mano.mira; if (d.rosa) this.apertura = ((d.rosa[0] + (d.rosa[1] - d.rosa[0]) * m) + g.vel / 4.1 * 1.4 * (1 - 0.7 * m) + (g.p.aTerra ? 0 : 3)) * (g.basso ? 0.75 : 1) + this.calore * d.rosa[0] * 0.6 * (1 - 0.5 * m); else this.apertura = 0.6;
-    if (g.p.vivo && !G.occupato) { this.tasti(); this.tiro(dt); } else if (this.prova) this.fineProva(); G.audio?.continuo('fiamme', this.soffia);
+    if (g.scala && this.ric) { this.ric = null; mano.ferma(); } if (g.p.vivo && !G.occupato && !g.scala) { this.tasti(); this.tiro(dt); } else if (this.prova) this.fineProva(); G.audio?.continuo('fiamme', this.soffia);
     this.passoRicarica(dt); this.passoVolanti(dt); this.passoFuochi(dt); this.passoMine(dt); this.passoDifese(dt); this.campo(dt); const a = this.arma; mano.carica01 = d.colpi ? a.colpi / d.colpi : 1;
   }
   tasti() {
-    const { com, mano } = this.G; for (let i = 1; i < 10; i++) if (com.preso('Digit' + i)) this.scegli(POSTI[i]); if (com.preso('Digit0')) this.scegli(this.lama); if (com.preso('KeyQ')) this.scegli(this.ultima); if (com.rot && !this.prova) this.scorri(com.rot);
+    const { com, mano } = this.G; for (let i = 1; i < 10; i++) if (com.preso('Digit' + i)) this.scegli(POSTI[i]); if (com.preso('Digit0')) this.scegli(this.lama); if (com.preso('KeyQ')) this.scegli(this.ultima); if (com.rot && !this.prova) { if (this.ottica) this.ingrandisci(-com.rot); else this.scorri(com.rot); } if (com.preso('KeyZ') && this.ottica) this.ingrandisci(1, true);
     if (com.preso('KeyT')) this.cambiaOrdigno(); if (com.preso('KeyR')) this.ricarica(true); if (com.preso('KeyV') && !this.prova) this.fendente(this.lama); if (com.preso('KeyH')) this.curati(); if (com.preso('KeyX')) this.innesca(); this.tastoG(); this.mira = com.mira && !this.prova && !mano.az;
   }
+  // ottica: la rotella cambia ingrandimento; Z passa al successivo e poi ricomincia
+  get ottica() { const { mano } = this.G; return !!ARMI[this.scelta].ottica && mano.arma === this.scelta && mano.mira > 0.5; }
+  ingrandisci(v, giro) { const n = ARMI[this.scelta].ingrandimenti.length, z = giro ? (this.zoom + v) % n : lim(this.zoom + v, 0, n - 1); if (z === this.zoom) return; this.zoom = z; this.G.suonoQui('clic', 0.4, 0.9 + z * 0.12); }
   campo(dt) { // campo visivo: si stringe in mira, si allarga di poco in corsa
     const { cam, giocatore: g, mano } = this.G, d = ARMI[mano.arma], m = mano.mira; this.corsaF += ((g.corre ? 4 : 0) - this.corsaF) * (1 - Math.exp(-dt * 6)); let f = g.fovBase + this.corsaF * (1 - m);
-    if (d?.mirino && m > 0) { const v = d.mirino[1]; f = d.ottica ? (mano.nascosta ? v : f + (48 - f) * mor(m / 0.8)) : f + (Math.min(v, f) - f) * mor(m); } if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); }
+    if (d?.ottica) { const k = d.ingrandimenti[this.zoom]; this.ingr = mano.nascosta ? this.ingr * Math.pow(k / this.ingr, 1 - Math.exp(-dt * 16)) : k; if (mano.nascosta && !this.saOttica) { this.saOttica = true; this.G.avviso('Rotella o Z: cambia l’ingrandimento'); } }
+    if (d?.mirino && m > 0) f = d.ottica ? (mano.nascosta ? 2 * Math.atan(Math.tan(g.fovBase * GR / 2) / this.ingr) / GR : f + (48 - f) * mor(m / 0.8)) : f + (Math.min(d.mirino[1], f) - f) * mor(m); if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); }
   }
   // ---------------------------------------------------------------- scelta dell'arma
   scegli(id) { const { G } = this; if (!id || id === this.scelta || !this.armi.has(id)) return false; this.ultima = this.scelta; this.scelta = id; this.ric = null; this.calore = 0; this.anticipo = 0; this.tColpo = 0; G.mano.scegli(id); G.suonoQui?.('cambia', 0.35, ARMI[id].tipo === 'mischia' ? 1.3 : 1); return true; }
@@ -123,7 +127,7 @@ export class Lotta {
   ferisci(z, q, o) { const era = z.vita > 0, f = this.G.orda.danno(z, q, o); if (!era || !f) return 0; if (z.vita <= 0) { if (o.zona === 'testa') this.stat.teste++; return 3; } return o.zona === 'testa' ? 2 : 1; }
   // proiettile dalla camera: attraversa i corpi finché ha forza, poi si ferma sul primo solido
   proiettile(d, v, sangue, rumore) {
-    const { F, orda, eff, giocatore: g, G = this.G } = this.G, o = g.occhio, m = F.raggio(o.x, o.y, o.z, v.x, v.y, v.z, 160), preso = m.preso, L = preso ? m.t : 160, { nx, ny, nz, che, u } = m, fuori = new Set(); let q = d.danno, segno = 0, fine = L, dentro = false;
+    const { F, orda, eff, giocatore: g, G = this.G } = this.G, o = g.occhio, lungo = d.portata || 160, m = F.raggio(o.x, o.y, o.z, v.x, v.y, v.z, lungo), preso = m.preso, L = preso ? m.t : lungo, { nx, ny, nz, che, u } = m, fuori = new Set(); let q = d.danno, segno = 0, fine = L, dentro = false;
     for (let i = 0; i < d.perfora; i++) {
       const c = orda.colpo(o.x, o.y, o.z, v.x, v.y, v.z, L, fuori); if (!c) break; const { z, t, zona, osso } = c, x = o.x + v.x * t, y = o.y + v.y * t, w = o.z + v.z * t; fuori.add(z); const scudo = z.T.corazza && (zona === 'busto' || (zona === 'testa' && z.elmo > 0));
       segno = Math.max(segno, this.ferisci(z, q * calo(d.id, t), { zona, osso, dx: v.x, dy: v.y, dz: v.z, spinta: d.spinta, testa: d.testa || 2.6, perfora: Math.min(1, (d.perfora - 1) / 4) }));

@@ -1,4 +1,4 @@
-// Decorazioni della città: container, monumento, alberi secchi, insegne, scritte e manifesti, lampade, fuochi, macchie, colonne di fumo, cenere nell'aria.
+// Decorazioni della città: container, monumento, insegne, scritte e manifesti, lampade, fuochi, macchie, colonne di fumo, cenere nell'aria.
 import * as THREE from 'three';
 import { S, H, N2, B, caso } from './mappa.js';
 import { ST } from './strati.js';
@@ -43,35 +43,6 @@ function monumento(f, m) { // vasca vuota, pilastro e sfera armillare arrugginit
   const e1 = norma([0.9, 0.35, 0.25]), e2 = croce(norma(croce(e1, [0.1, 0.9, -0.42])), e1); anello(f, G, g * 1.08, 0.12, e1, e2, 48, 8, ru, ru, 13, L, 0.2, 5.2, 0.35); superficie(f, 18, 12, (u, v) => { const an = u * 2 * PI, la = (v - 0.5) * PI; return [G[0] + Math.cos(la) * Math.cos(an) * 0.42, G[1] + Math.sin(la) * 0.42, G[2] - Math.cos(la) * Math.sin(an) * 0.42]; }, ru, ru, 13, L);
   anello(f, [m.x + 5.3, 0.86, m.z + 1.9], 1.55, 0.07, norma([0.86, 0.52, 0]), norma([0.12, 0.05, 1]), 36, 6, ru, ru, 13, L, 0.4, 5.3); // un anello caduto sul bordo della vasca
 }
-
-// ---------------------------------------------------------------- alberi secchi
-function scheletro(seme) { // rami come elenchi di punti e raggi, alti in tutto circa 1
-  const Q = caso(900 + seme * 17), q = (a, b) => a + Q() * (b - a), rami = []; const cresci = (p, d, L, r, liv, n, curva, su = 0) => { const pt = [p], rr = [r]; let a = p.slice(), v = norma(d); for (let i = 1; i <= n; i++) { v = norma([v[0] + q(-curva, curva), v[1] + q(-curva, curva) + su, v[2] + q(-curva, curva)]); a = [a[0] + v[0] * L / n, a[1] + v[1] * L / n, a[2] + v[2] * L / n]; pt.push(a); rr.push(r * (1 - 0.72 * i / n)); } const o = { pt, rr, liv, v }; rami.push(o); return o; };
-  const lungo = (o, t) => { const n = o.pt.length - 1, k = Math.min(n - 1, Math.floor(t * n)), f = t * n - k, A = o.pt[k], C = o.pt[k + 1]; return { p: [0, 1, 2].map((i) => A[i] + (C[i] - A[i]) * f), r: o.rr[k] + (o.rr[k + 1] - o.rr[k]) * f, d: norma([C[0] - A[0], C[1] - A[1], C[2] - A[2]]) }; };
-  const tr = cresci([0, -0.02, 0], [q(-0.12, 0.12), 1, q(-0.12, 0.12)], q(0.52, 0.64), 0.026, 0, 8, 0.10, 0.05); tr.rr[0] *= 1.75; tr.rr[1] *= 1.12; const n = 5 + Math.floor(Q() * 4); let g = Q() * 6;
-  for (let i = 0; i < n; i++) { const t = 0.36 + 0.63 * i / (n - 1), P = lungo(tr, t), el = q(0.3, 0.75) + t * 0.45; g += 2.4 + q(-0.5, 0.5); const L = q(0.28, 0.44) * (1.2 - t * 0.35), b = cresci(P.p, [Math.cos(g) * Math.cos(el), Math.sin(el), Math.sin(g) * Math.cos(el)], L, P.r * q(0.5, 0.68), 1, 5, 0.18, 0.05); const m = 3 + Math.floor(Q() * 2);
-    for (let j = 0; j < m; j++) { const c = lungo(b, q(0.28, 1)), d = norma([c.d[0] + q(-0.9, 0.9), c.d[1] + q(-0.35, 0.8), c.d[2] + q(-0.9, 0.9)]), s = cresci(c.p, d, L * q(0.35, 0.62), c.r * 0.6, 2, 4, 0.24, 0.03); for (let k = 0; k < 3; k++) { const e = lungo(s, q(0.25, 1)); cresci(e.p, [e.d[0] + q(-0.9, 0.9), e.d[1] + q(-0.4, 0.8), e.d[2] + q(-0.9, 0.9)], q(0.05, 0.13), Math.max(0.0011, e.r * 0.55), 3, 2, 0.3); } } }
-  return rami.sort((a, b) => a.liv - b.liv);
-}
-function albero(rami, lod) { // vertici sull'asse del ramo; lo shader allarga secondo raggio e distanza
-  const p = [], n = [], q = [], ix = [], lati = lod ? [5, 3, 3, 3] : [10, 6, 4, 3]; let solidi = 0, c = 0; for (const o of rami) { if (lod && o.liv === 3 && c++ % 2) continue; const l = lati[o.liv], tutti = o.pt.length - 1, tieni = lod ? (o.liv === 0 ? [0, 1, 4, tutti] : o.liv === 1 ? [0, 2, tutti] : [0, tutti]) : o.pt.map((_, i) => i), b = p.length / 3; let s = 0;
-    tieni.forEach((i, h) => { const A = o.pt[Math.max(0, i - 1)], C = o.pt[Math.min(tutti, i + 1)], d = norma([C[0] - A[0], C[1] - A[1], C[2] - A[2]]), u = norma(croce(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), w = croce(u, d); if (h) { const k = o.pt[tieni[h - 1]]; s += Math.hypot(o.pt[i][0] - k[0], o.pt[i][1] - k[1], o.pt[i][2] - k[2]); } for (let j = 0; j <= l; j++) { const a = j / l * 2 * PI, x = Math.cos(a), y = Math.sin(a); p.push(...o.pt[i]); n.push(...[0, 1, 2].map((e) => Math.round((u[e] * x + w[e] * y) * 127)), 0); q.push(o.rr[i], j / l, s); } });
-    for (let h = 0; h + 1 < tieni.length; h++) for (let j = 0; j < l; j++) { const a = b + h * (l + 1) + j, d = a + l + 1; ix.push(a, a + 1, d + 1, a, d + 1, d); } if (o.liv < 2) solidi = ix.length; } return { p: new Float32Array(p), n: new Int8Array(n), q: new Float32Array(q), ix: new Uint16Array(ix), solidi };
-}
-const ALB_V = /* glsl */ `in vec3 position; in vec4 iA, iB; in vec3 aQ; in vec4 aN;
-vec3 gira(vec3 v){ return vec3(v.x*iB.x + v.z*iB.y, v.y, -v.x*iB.y + v.z*iB.x); }
-vec3 posto(float allarga){ float d = distance(iA.xyz, cameraPosition), r = max(aQ.x, d*allarga/iA.w); vec3 p = position + aN.xyz*r; p.x += p.y*iB.w; p.xz += sin(uT*.9 + iB.z*40. + position.x*3.)*.012*p.y*p.y; return gira(p)*iA.w + iA.xyz; }
-`;
-function matAlberi() {
-  return grezzo({
-    vertexShader: VERT_BASE + 'uniform vec3 cameraPosition; uniform float uT;' + ALB_V + 'out vec3 vP, vN; out vec3 vQ; flat out float vS; void main(){ vP = posto(.00055); vN = gira(aN.xyz); vQ = vec3(aQ.x*iA.w, aQ.y, aQ.z*iA.w); vS = iB.z; gl_Position = projectionMatrix*(viewMatrix*vec4(vP, 1.)); }',
-    fragmentShader: COMUNE + /* glsl */ `in vec3 vP, vN, vQ; flat in float vS; out vec4 o;
-void main(){ vec3 Ng = normalize(vN), V = normalize(cameraPosition - vP); float g = min(1., vQ.x*14.); vec2 u = vec2(vQ.y*(.10 + vQ.x*1.4), vQ.z*.16) + vS*3.; vec4 a = texture(tRum, u*vec2(3., .8)), b = texture(tRum, u*vec2(9., 2.)), c = texture(tRum, vP.xz*.3 + vP.y*.2);
-  float so = a.b*.6 + b.b*.4; vec3 al = mix(vec3(.050, .042, .035), vec3(.175, .155, .135), so*.75 + b.r*.25)*(.7 + .5*a.g); if (vS > .68) al *= mix(vec3(.24), vec3(.75), smoothstep(.5, .9, c.r)*.4); al = mix(al, vec3(.075, .085, .045), smoothstep(.55, .8, c.g)*(1. - smoothstep(.2, 1.8, vP.y))*.7);
-  vec3 T = normalize(cross(vec3(0., 1., .01), Ng)), W = cross(Ng, T); vec3 N = normalize(Ng + (T*(b.r - .5) + W*(a.r - .5)*.5)*g*1.1); o = vec4(nebbia(illumina(vP, Ng, N, V, al, .93, 0., mix(1., .55 + .45*so, g), volume(vP, Ng*.5)), vP), 1.); }`,
-  });
-}
-const matAlbProf = () => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uT: U.uT }, vertexShader: VERT_BASE + 'uniform vec3 cameraPosition; uniform float uT;' + ALB_V + 'void main(){ gl_Position = projectionMatrix*(viewMatrix*vec4(posto(0.), 1.)); }', fragmentShader: 'precision lowp float; out vec4 o; void main(){ o = vec4(1.); }' });
 
 // ---------------------------------------------------------------- insegne, scritte, manifesti: un solo foglio disegnato all'avvio
 const CAR = [['CnpStretto', 'BarlowCondensed-700', '700'], ['CnpTesto', 'Barlow-600', '600'], ['CnpMacchina', 'CourierPrime-700', '700'], ['CnpMano', 'CaveatBrush-400', '400'], ['CnpCorsivo', 'LobsterTwo-700i', '700'], ['CnpGrasso', 'AbrilFatface-400', '400']];
@@ -146,13 +117,11 @@ void main(){ vec3 K = vec3(26., 15., 26.), p = iA.xyz*K + vec3(uT*.60, -uT*(.30 
 });
 
 export class Decoro {
-  constructor(M) { this.M = M; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scVicino = new THREE.Scene(); this.scOmbra.matrixWorldAutoUpdate = false; this.ult = new THREE.Vector3(1e9, 0, 0); }
-  // l'erba diventa oggetti: va chiamata prima di creare gli oggetti
-  static erba(M) { const T = ['erbaAlta', 'erba', 'erbaccia']; for (const [x, y, z, r, s, t] of M.erba) M.oggetti.push({ t: T[t], x, y, z, r, s, f: -1 }); }
+  constructor(M) { this.M = M; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scOmbra.matrixWorldAutoUpdate = false; }
   mesh(g, m, ordine = 0, dove = this.gruppo) { const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = ordine; dove.add(o); return o; }
   async crea(k = 1) {
     const { M } = this, mM = matMuro(), f = new Fetta(65536); for (const c of M.container) container(f, c); const zone = new Fetta(16384); monumento(zone, M.monumento);
-    this.lampade(); this.alberi(); this.fuochi(); this.macchie(); const at = await foglio(k), g = this.scritte(at, zone); this.mesh(g, matScritte(at.t), 12);
+    this.lampade(); this.fuochi(); this.macchie(); const at = await foglio(k), g = this.scritte(at, zone); this.mesh(g, matScritte(at.t), 12);
     for (const q of [f, zone]) { const e = geo([q]); this.mesh(e, mM); const o = this.mesh(e, matProfondita, 0, this.scOmbra); o.frustumCulled = false; }
     const c = quadro(520), a = new Float32Array(520 * 4).map(() => R()); c.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); this.cenere = this.mesh(c, matCenere(), 61); this.cenere.frustumCulled = false; return this;
   }
@@ -162,12 +131,6 @@ export class Decoro {
       let { x, y, z } = q; const dr = q.r ? 1 : 0; if (q.tipo === 'neon') { y = Math.floor(q.y / H) * H + 2.985; Bb.set([1.25, 0.075, 0.15, 0], i * 4); } else { const e = M.edifici[M.edDi[Math.floor(z) * S + Math.floor(x)]]; if (e) { const [ax, az] = M.fn.pun(e, 0, 0), [bx, bz] = M.fn.pun(e, 0, 1); x -= (bx - ax) * 0.37; z -= (bz - az) * 0.37; } Bb.set([0.34, 0.15, 0.07, 0], i * 4); }
       A.set([x, y, z, q.guasta ? 0 : q.p], i * 4); C.set([...q.c, dr ? 0 : 1], i * 4); if (q.guasta) this.guaste.push({ q, i, s: R() * 100 });
     }); this.aLum = new THREE.InstancedBufferAttribute(A, 4); this.aLum.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', this.aLum); g.setAttribute('iB', new THREE.InstancedBufferAttribute(Bb, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 4)); g.instanceCount = l.length; this.mesh(g, matLampade()).frustumCulled = false;
-  }
-  alberi() {
-    const mat = matAlberi(), pr = matAlbProf(), { M } = this; this.piante = M.alberi.filter((a) => a.y !== undefined).map((a) => { const an = R() * 6.283; return { v: a.v, x: a.x, z: a.z, d: [a.x, a.y - 0.05, a.z, a.h, Math.cos(an), Math.sin(an), R(), rf(-0.10, 0.10)] }; }); this.gA = [];
-    for (let v = 0; v < 4; v++) { const s = scheletro(v), n = this.piante.filter((a) => a.v === v).length; for (let l = 0; l < 2; l++) { const q = albero(s, l), at = { position: new THREE.BufferAttribute(q.p, 3), aN: new THREE.BufferAttribute(q.n, 4, true), aQ: new THREE.BufferAttribute(q.q, 3) }, ix = new THREE.BufferAttribute(q.ix, 1);
-      const fa = (cap, m, dove, tot) => { const g = new THREE.InstancedBufferGeometry(); for (const [k, w] of Object.entries(at)) g.setAttribute(k, w); g.setIndex(ix); g.setDrawRange(0, tot); g.boundingSphere = new THREE.Sphere(); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 8), 8, 1); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.instanceCount = 0; const o = this.mesh(g, m, 0, dove); o.frustumCulled = false; return { g, b, o }; };
-      this.gA.push({ v, l, a: fa(n, mat, this.gruppo, q.ix.length) }); if (l) { const o = fa(n, pr, this.scOmbra, q.solidi), li = this.piante.filter((a) => a.v === v); li.forEach((a, i) => o.b.array.set(a.d, i * 8)); o.b.needsUpdate = true; o.g.instanceCount = li.length; } else this.gA.push({ v, l: 2, a: fa(n, pr, this.scVicino, q.solidi) }); } }
   }
   fuochi() {
     const l = this.M.fuochi, g = quadro(l.length * 2), A = new Float32Array(l.length * 8), Bb = new Float32Array(l.length * 8); l.forEach((q, i) => { for (let k = 0; k < 2; k++) { A.set([q.x, q.y, q.z, q.s], (i * 2 + k) * 4); Bb.set([0.31 - k * 0.05, k ? 0.78 : 1.05, k * 0.09, R() * 10], (i * 2 + k) * 4); } }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(Bb, 4)); this.mesh(g, matFuochi(), 55).frustumCulled = false;
@@ -190,9 +153,8 @@ export class Decoro {
       if (R() < 0.5) for (let t = 0; t < 6; t++) { const u = ri(1, e.L - 2); if (bordo(e, fl, u, 8) !== B.MURO) continue; const c = pun(e, u + 0.5, 7.893); metti([c[0], fl * H + rf(1.4, 1.6), c[1]], -vx, -vz, 0.63, 0.89, 'm' + ri(0, 4), 2, rf(-0.07, 0.07)); break; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n), 4, true)); g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(k), 1)); g.setIndex(new THREE.BufferAttribute(p.length / 3 > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1)); g.computeBoundingSphere(); this.nScritte = p.length / 12; return g;
   }
-  aggiorna(cam, dt, eff, q = 1) {
+  aggiorna(cam, dt, eff) {
     const p = cam.position, t = U.uT.value; for (const o of this.guaste) { const l = o.q, dx = l.x - p.x, dy = l.y - p.y, dz = l.z - p.z, d2 = dx * dx + dz * dz; let k = 0; if (Math.abs(dy) < 8 && d2 < 2500) { const a = Math.sin(t * 1.7 + o.s) + Math.sin(t * 2.9 + o.s * 3.1), b = Math.sin(t * 31 + o.s * 7) * Math.sin(t * 47.3 + o.s); k = a > 0.9 ? 0.85 + 0.15 * b : a > 0.35 ? (b > 0.1 ? 0.9 : 0.05) : 0.02; if (d2 < 400 && Math.abs(dy) < 4 && eff && k > 0.03) eff.una_luce(l.x, l.y, l.z, 9, l.c[0] * l.p * k * 1.5, l.c[1] * l.p * k * 1.5, l.c[2] * l.p * k * 1.5); o.acceso = k; } this.aLum.array[o.i * 4 + 3] = k * l.p; } this.aLum.needsUpdate = true;
     if (eff) for (const f of this.M.fuochi) { const dx = f.x - p.x, dy = f.y - p.y, dz = f.z - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 900) continue; const k = 0.75 + 0.25 * Math.sin(t * 11 + f.x) * Math.sin(t * 7.3 + f.z); eff.una_luce(f.x, f.y + 0.6, f.z, 10, 1.7 * k, 0.72 * k, 0.2 * k); if (Math.random() < dt * 5) eff.fumo(f.x, f.y + 0.75, f.z, 1, { d: 0.16, dv: 0.35, a: 0.24, t: 2.4, su: 1, v: 0.15, c: [0.07, 0.065, 0.06] }); if (Math.random() < dt * 4) eff.una(2, f.x + (Math.random() - 0.5) * 0.3, f.y + 0.2, f.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.7, 1.2 + Math.random(), (Math.random() - 0.5) * 0.7, 0.006, 0.9, [1, 0.45, 0.12], 0.9, { sc: 0.02, at: 0.3 }); }
-    if (p.distanceToSquared(this.ult) < 1.5) return; this.ult.copy(p); const l0 = 34 * q; for (const o of this.gA) o.n = 0; for (const a of this.piante) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d > 260) continue; for (const o of this.gA) if (o.v === a.v && (o.l === 2 ? d < 33 : o.l === (d < l0 ? 0 : 1))) o.a.b.array.set(a.d, o.n++ * 8); } for (const o of this.gA) { o.a.o.visible = o.n > 0; o.a.g.instanceCount = o.n; if (o.n) o.a.b.needsUpdate = true; }
   }
 }

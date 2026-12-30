@@ -1,0 +1,30 @@
+// Manichino da vetrina: prende il corpo di MakeHuman (CC0), lo mette in posa e lo scrive per morbidi.py, che lo leviga e lo riduce.
+// Uso: node scarica.mjs corpi; node manichino.mjs; poi Blender con morbidi.py -- manichino; infine node mobili.mjs
+import fs from 'node:fs';
+import { leggi, forma, giunto, estrai, OSSA, sub, cro } from './umano.mjs';
+
+const OUT = '/tmp/cnp/morbidi/', B = leggi(), v = forma(B, { 'caucasian-female-young': 1, 'universal-female-young-averagemuscle-averageweight': 0.45, 'universal-female-young-minmuscle-minweight': 0.55 });
+const M = estrai(B, v, 'body'), J = (n) => giunto(B, v, n + '____head'), uni = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// ogni osso ha una matrice 3×4; «porta» gira un osso e quelli che lo seguono attorno al suo giunto, da una direzione a un'altra
+const mat = OSSA.map(() => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), app = (m, p) => [0, 1, 2].map((i) => m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3]);
+const gira = (asse, an) => { const [x, y, z] = uni(asse), c = Math.cos(an), s = Math.sin(an), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
+const attorno = (R, c, ossa) => { const T = [0, 1, 2].map((i) => c[i] - R[i * 3] * c[0] - R[i * 3 + 1] * c[1] - R[i * 3 + 2] * c[2]); for (const n of ossa) { const k = OSSA.indexOf(n), m = mat[k], q = []; for (let i = 0; i < 3; i++) { for (let j = 0; j < 4; j++) q.push(R[i * 3] * m[j] + R[i * 3 + 1] * m[4 + j] + R[i * 3 + 2] * m[8 + j] + (j === 3 ? T[i] : 0)); } mat[k] = q; } };
+const porta = (da, a, verso, ossa) => { const k = OSSA.indexOf(ossa[0]), c = app(mat[k], da), d = uni(sub(app(mat[k], a), c)), w = uni(verso), an = Math.acos(Math.max(-1, Math.min(1, dot(d, w)))); if (an > 1e-4) attorno(gira(cro(d, w), an), c, ossa); };
+const torci = (da, a, an, ossa) => { const k = OSSA.indexOf(ossa[0]), c = app(mat[k], da); attorno(gira(sub(app(mat[k], a), c), an), c, ossa); };
+for (const [l, s, L] of [['S', 1, 'L'], ['D', -1, 'R']]) { // in MakeHuman la sinistra di chi sta nel modello è a +x
+  const sp = J('upperarm01.' + L), go = J('lowerarm01.' + L), po = J('wrist.' + L), an = J('upperleg01.' + L), gi = J('lowerleg01.' + L), pi = J('foot.' + L), br = ['braccio' + l, 'avambraccio' + l, 'mano' + l], g = ['coscia' + l, 'stinco' + l, 'piede' + l];
+  porta(sp, go, s > 0 ? [0.20, -1, -0.07] : [-0.24, -1, 0.03], br); porta(go, po, s > 0 ? [0.04, -1, 0.22] : [-0.02, -1, 0.62], br.slice(1)); torci(go, po, s * 0.5, br.slice(1)); torci(go, po, s * 0.35, br.slice(2));
+  porta(an, gi, s > 0 ? [0.045, -1, 0.15] : [-0.03, -1, 0.0], g); porta(gi, pi, s > 0 ? [0.03, -1, -0.12] : [-0.01, -1, -0.04], g.slice(1)); attorno(gira([1, 0, 0], s > 0 ? -0.06 : -0.02), app(mat[OSSA.indexOf('piede' + l)], pi), g.slice(2));
+}
+const collo = J('neck01'); attorno(gira([0, 1, 0], 0.16), app(mat[OSSA.indexOf('collo')], collo), ['collo', 'testa', 'mandibola']); attorno(gira([0, 1, 0], 0.14), app(mat[OSSA.indexOf('testa')], J('head')), ['testa', 'mandibola']); attorno(gira([1, 0, 0], -0.05), app(mat[OSSA.indexOf('testa')], J('head')), ['testa', 'mandibola']);
+
+const n = M.da.length, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const q = [M.p[i * 3], M.p[i * 3 + 1], M.p[i * 3 + 2]], o = [0, 0, 0]; let s = 0; for (let k = 0; k < 20; k++) { const w = M.W[i * 20 + k]; if (!w) continue; const a = app(mat[k], q); s += w; for (let c = 0; c < 3; c++) o[c] += a[c] * w; } for (let c = 0; c < 3; c++) p[i * 3 + c] = o[c] / (s || 1); }
+// buchi (occhi e bocca): si chiudono con un ventaglio di triangoli verso il centro
+const usati = new Map(), Q = [...M.q], P = [...p]; for (let f = 0; f < Q.length; f += 4) for (let e = 0; e < 4; e++) { const a = Q[f + e], b = Q[f + (e + 1) % 4]; if (a === b) continue; if (usati.has(b * 1e5 + a)) usati.delete(b * 1e5 + a); else usati.set(a * 1e5 + b, [a, b]); }
+const dopo = new Map([...usati.values()]); let buchi = 0; while (dopo.size) { const giro = []; let a = dopo.keys().next().value; while (dopo.has(a)) { const b = dopo.get(a); giro.push(a); dopo.delete(a); a = b; } const c = P.length / 3; for (let k = 0; k < 3; k++) P.push(giro.reduce((s, i) => s + P[i * 3 + k], 0) / giro.length); giro.forEach((i, k) => Q.push(giro[(k + 1) % giro.length], i, c, c)); buchi++; }
+let y0 = 1e9, y1 = -1e9; for (let i = 1; i < n * 3; i += 3) { y0 = Math.min(y0, P[i]); y1 = Math.max(y1, P[i]); } const k = 1.755 / (y1 - y0), cx = app(mat[0], J('spine05'))[0]; for (let i = 0; i < P.length; i += 3) { P[i] = (P[i] - cx) * k; P[i + 1] = (P[i + 1] - y0) * k; P[i + 2] *= k; }
+const zona = new Float32Array(P.length / 3 * 2); for (let i = 0; i < n; i++) { zona[i * 2] = M.W[i * 20 + 4] + M.W[i * 20 + 5]; zona[i * 2 + 1] = M.W[i * 20 + 9] + M.W[i * 20 + 13]; } // 0 testa, 1 mani: quanto levigare
+const g = {}; for (const [nome, osso, b] of [['spallaS', 'braccioS', 'upperarm01.L'], ['spallaD', 'braccioD', 'upperarm01.R'], ['polsoS', 'manoS', 'wrist.L'], ['polsoD', 'manoD', 'wrist.R'], ['gomitoS', 'avambraccioS', 'lowerarm01.L'], ['gomitoD', 'avambraccioD', 'lowerarm01.R'], ['ancaS', 'cosciaS', 'upperleg01.L'], ['ancaD', 'cosciaD', 'upperleg01.R'], ['ginocchioS', 'stincoS', 'lowerleg01.L'], ['cavigliaS', 'piedeS', 'foot.L'], ['cavigliaD', 'piedeD', 'foot.R'], ['collo', 'collo', 'neck01'], ['testa', 'testa', 'head']]) { const q = app(mat[OSSA.indexOf(osso)], J(b)); g[nome] = [(q[0] - cx) * k, (q[1] - y0) * k, q[2] * k].map((x) => +x.toFixed(4)); }
+fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(OUT + 'corpo.bin', Buffer.concat([Buffer.from(Int32Array.of(P.length / 3, Q.length / 4).buffer), Buffer.from(Float32Array.from(P).buffer), Buffer.from(Int32Array.from(Q).buffer), Buffer.from(zona.buffer)])); fs.writeFileSync(OUT + 'corpo.json', JSON.stringify(g));
+console.log('corpo: punti', P.length / 3, 'facce', Q.length / 4, 'buchi chiusi', buchi, JSON.stringify(g));

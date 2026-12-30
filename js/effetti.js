@@ -1,6 +1,6 @@
 // Effetti: particelle (fumo, sangue, scintille, fiamme, bossoli), macchie sulle superfici, fulmini, luci di lampi ed esplosioni.
 import * as THREE from 'three';
-import { COMUNE, VERT_BASE, grezzo, U, MAXL } from './materiali.js';
+import { COMUNE, VERT_BASE, grezzo, U, MAXL, vicinanza } from './materiali.js';
 export const ROT = 'vec3 rot(vec4 q, vec3 v){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }\n';
 const rf = (a, b) => a + Math.random() * (b - a), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3();
 export function quadro(n) { // quadrato a istanze: position da -1 a 1
@@ -87,14 +87,14 @@ export class Effetti {
   constructor(scena, F, opz = {}) {
     this.F = F; this.max = opz.particelle || 1500; this.n = 0; for (const c of CAMPI) this[c] = new Float32Array(this.max); this.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * 16), 16, 1); this.buf.setUsage(THREE.DynamicDrawUsage);
     const g = quadro(0); for (const [k, o] of [['iA', 0], ['iB', 4], ['iC', 8], ['iD', 12]]) g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buf, 4, o)); this.mesh = new THREE.Mesh(g, matParticelle()); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = 60; scena.add(this.mesh);
-    this.mac = new Macchie(opz.macchie || 420); scena.add(this.mac.mesh); this.luci = []; this.cand = []; this.coda = []; this.scossa = 0; this.lampo = 0; this.vento = [0.35, 0.18]; this.cx = 0; this.cy = 0; this.cz = 0;
+    this.mac = new Macchie(opz.macchie || 420); scena.add(this.mac.mesh); this.luci = []; this.cand = []; this.coda = []; this.scossa = 0; this.lampo = 0; this.vento = [0.35, 0.18]; this.cx = 0; this.cy = 0; this.cz = 0; this.lente = 1;
   }
   // una particella: tipo 0 fumo, 1 goccia, 2 scia luminosa, 3 fiamma, 4 anello, 5 bossolo, 6 frammento, 7 vampata, 8 tratto di fulmine
   una(tipo, x, y, z, vx, vy, vz, d, vita, c, a = 1, o) {
     let i = this.n; if (i >= this.max) { i = Math.floor(Math.random() * this.max); } else this.n++; this.x[i] = x; this.y[i] = y; this.z[i] = z; this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz; this.d[i] = d; this.vita[i] = vita; this.r[i] = c[0]; this.g[i] = c[1]; this.b[i] = c[2]; this.a[i] = a; this.eta[i] = 0; this.tipo[i] = tipo; this.seme[i] = Math.random();
     this.dv[i] = o?.dv || 0; this.ro[i] = o?.ro ?? Math.random() * 6.283; this.rv[i] = o?.rv || 0; this.gr[i] = o?.gr || 0; this.at[i] = o?.at || 0; this.terra[i] = o?.terra ?? -99; this.lu[i] = o?.lu ?? (tipo === 2 || tipo === 3 || tipo === 7 || tipo === 8 ? 0 : 1); this.sc[i] = o?.sc || 0; this.sx[i] = o?.sx || 0; this.sy[i] = o?.sy || 0; this.sz[i] = o?.sz || 0; return i;
   }
-  vicino(x, y, z, d) { const a = x - this.cx, b = y - this.cy, c = z - this.cz; return a * a + b * b + c * c < d * d; }
+  vicino(x, y, z, d) { d /= this.lente; const a = x - this.cx, b = y - this.cy, c = z - this.cz; return a * a + b * b + c * c < d * d; }
   luce(x, y, z, r, c, forza, vita = 0.08) { if (this.luci.length > 40) this.luci.shift(); this.luci.push({ x, y, z, r, c, f: forza, vita, t: 0 }); }
   una_luce(x, y, z, r, a, b, c) { this.cand.push(x, y, z, r, a, b, c); } // solo per questo fotogramma
   fra(t, f) { this.coda.push({ t, f }); }
@@ -141,7 +141,7 @@ export class Effetti {
 
   // ------------------------------------------------ avanzamento
   passo(dt, cam) {
-    const p = cam.position, F = this; this.cx = p.x; this.cy = p.y; this.cz = p.z; for (let i = this.coda.length - 1; i >= 0; i--) { const c = this.coda[i]; if ((c.t -= dt) <= 0) { this.coda.splice(i, 1); c.f(); } }
+    const p = cam.position, F = this; this.cx = p.x; this.cy = p.y; this.cz = p.z; this.lente = vicinanza(cam); for (let i = this.coda.length - 1; i >= 0; i--) { const c = this.coda[i]; if ((c.t -= dt) <= 0) { this.coda.splice(i, 1); c.f(); } }
     const { x, y, z, vx, vy, vz, d, dv, ro, rv, eta, vita, gr, at, terra, tipo } = this; let i = 0; while (i < this.n) {
       eta[i] += dt; if (eta[i] >= vita[i]) { const u = --this.n; if (u !== i) for (const c of CAMPI) F[c][i] = F[c][u]; continue; }
       if (at[i]) { const k = Math.exp(-at[i] * dt); vx[i] *= k; vz[i] *= k; vy[i] *= k; } vy[i] -= gr[i] * dt; if (tipo[i] === 0) { vx[i] += this.vento[0] * dt; vz[i] += this.vento[1] * dt; } x[i] += vx[i] * dt; y[i] += vy[i] * dt; z[i] += vz[i] * dt; d[i] += dv[i] * dt * (tipo[i] === 0 ? 1 - 0.6 * eta[i] / vita[i] : 1); ro[i] += rv[i] * dt;

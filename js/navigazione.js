@@ -36,13 +36,14 @@ export function creaNavigazione(M) {
     if (u.y1 - u.y0 < 0.35) return; const ex = Math.abs(u.c) * u.hx + Math.abs(u.s) * u.hz + LARGO, ez = Math.abs(u.s) * u.hx + Math.abs(u.c) * u.hz + LARGO, lungo = Math.max(u.hx, u.hz) > 1.2 && Math.min(u.hx, u.hz) < 0.3;
     for (let f = Math.max(0, Math.floor((u.y0 - 1.45) / H)); f <= Math.min(LIV - 1, Math.max(0, Math.floor((u.y1 - 0.35) / H))); f++) for (let j = Math.max(1, Math.ceil(u.z - ez - 1.5)); j <= Math.min(S - 2, u.z + ez - 0.5); j++) for (let i = Math.max(1, Math.ceil(u.x - ex - 1.5)); i <= Math.min(S - 2, u.x + ex - 0.5); i++) {
       const k = f * N2 + j * S + i, x = i + 0.5, z = j + 0.5, y = quota[k]; if (y < -5 || u.y1 < y + 0.35 || u.y0 > y + 1.45) continue; const destra = vicino(k, 0), sotto = vicino(k, 2), salta = lungo && u.y1 < y + 1.2;
+      if (u.chiude) { if (destra >= 0 && taglia(u, x, z, 1, 0)) { if (vicino(destra, 1) === k) vic[destra * 4 + 1] = 0; vic[k * 4] = 0; } if (sotto >= 0 && taglia(u, x, z, 0, 1)) { if (vicino(sotto, 3) === k) vic[sotto * 4 + 3] = 0; vic[k * 4 + 2] = 0; } continue; } // le croci di una torre: si entra solo da davanti
       if (destra >= 0 && taglia(u, x, z, 1, 0)) { const b = salta && Math.abs(u.hx > u.hz ? u.s : u.c) > 0.7 ? SALTO : STRETTO; vic[k * 4] |= b; if (vicino(destra, 1) === k) vic[destra * 4 + 1] |= b; }
       if (sotto >= 0 && taglia(u, x, z, 0, 1)) { const b = salta && Math.abs(u.hx > u.hz ? u.c : u.s) > 0.7 ? SALTO : STRETTO; vic[k * 4 + 2] |= b; if (vicino(sotto, 3) === k) vic[sotto * 4 + 3] |= b; }
       if (destra >= 0 && taglia(u, x, z, 1, 1)) { vic[k * 4] |= 64; const g = vicino(destra, 2); if (g >= 0 && vicino(g, 1) >= 0) vic[g * 4 + 1] |= 128; }
       if (destra >= 0 && sotto >= 0 && taglia(u, x + 1, z, -1, 1)) { if (vicino(destra, 1) >= 0) vic[destra * 4 + 1] |= 64; if (vicino(sotto, 0) >= 0) vic[sotto * 4] |= 128; }
     }
   }
-  for (const u of M.urti) segna(u);
+  for (const u of M.urti) segna(u); for (const v of M.vedette || []) v.nodo = nodoIn(v.px, v.y, v.pz);
   function nodoIn(x, y, z) {
     const X = Math.floor(x), Z = Math.floor(z); if (X < 0 || Z < 0 || X >= S || Z >= S) return -1; const f0 = Math.floor((y + 0.7) / H); let b = -1, bd = 1.6; for (let f = Math.max(0, f0 - 1); f <= Math.min(LIV - 1, f0 + 1); f++) { const k = f * N2 + Z * S + X, q = quota[k]; if (q > -5) { const d = Math.abs(q - y); if (d < bd) { bd = d; b = k; } } } return b;
   }

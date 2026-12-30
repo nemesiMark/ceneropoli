@@ -4,12 +4,13 @@
 import { S, H, N2, B, caso } from './mappa.js';
 import { ST } from './strati.js';
 import { MIS } from './misure.js';
+import { vedetta } from './vedette.js';
 
 const PI = Math.PI, LATI = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // i lati di un isolato o di un palazzo: nord, sud, ovest, est
 const GUIDA = [-PI / 2, PI / 2, 0, PI]; // dove guarda un cartello, lato per lato, perché lo legga chi guida nella corsia vicina
 const COLONNE = { singole: [3, 1], doppie: [3, 2], triple: [4, 3], alte: [4, 2] }; // passo e larghezza delle finestre nei palazzi chiusi
 const FERRO = { suono: 'metallo' }, PIETRA = { suono: 'pietra' }, BASSO = { suono: 'stoffa', alto: 0.34 }, PALO = { suono: 'metallo', stretto: 0.3, m: 0.08 }; // «alto» sotto 0,35: si scavalca
-const BUTTATI = ['divano', 'poltrona', 'frigo', 'lavatrice', 'televisore', 'materassoCoperta', 'sedia', 'tavolo', 'comodino', 'sediaUfficio', 'cassettiera', 'scaffaleRuggine', 'water', 'sediaPlastica', 'culla', 'termosifone'];
+const BUTTATI = ['divano', 'poltrona', 'frigo', 'lavatrice', 'televisore', 'materasso', 'sedia', 'tavolo', 'comodino', 'sediaUfficio', 'cassettiera', 'scaffaleRuggine', 'water', 'sediaPlastica', 'culla', 'termosifone'];
 const DETRITI = ['cementoB', 'cementoC', 'cementoC', 'mattoni', 'calcinacci', 'calcinacci'], CARTE = ['fogli', 'fogli', 'bottiglia', 'scatola', 'barattolo'];
 
 // che cosa si incontra sui marciapiedi di ogni quartiere, con il suo peso
@@ -191,15 +192,13 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
     const m = sotto(t), L = LIBERO; [-1.7, 0, 1.7].forEach((a, i) => { const q = m('branda', a, 1.25, qf(-0.04, 0.04), { suono: 'stoffa', alto: 0.34 }); if (sopra[i]) ogg(sopra[i], q.x, q.y + 0.44, q.z, q.r, { libero: true, s: 0.92 }); });
     m('flebo', -0.72, 0.62, 0, L); m('flebo', 0.86, 0.6, 0.4, L); m('secchio', 2.3, 2.3, 0, L); m('cassaMedica', -0.7, 1.4, qf(-0.6, 0.6), L); m('fogli', 0.8, 2, qf(0, 6), { libero: true, s: 0.6 }); if (Q() < 0.5) m('coperta', 0.85, 1.7, qf(0, 6), { libero: true, s: 0.7 }); lampada(t, 0.9, 2, 1.33);
   }
-  function altana(x, z, r) { // sui sacchi della base si salta, in cima non si sale
-    if (!posa('altana', x, z, r, LIBERO)) return; const p = posto(x, z, r), y = quota(x, z); urto(x, z, r, 1.36, 1.36, y, y + 0.95, 'stoffa'); for (const a of [-1, 1]) for (const b of [-1, 1]) urto(...p(a, b), r, 0.1, 0.1, y + 0.9, y + 5.2, 'legno'); urto(x, z, r, 1.32, 1.32, y + 2.9, y + 4.1, 'legno'); urto(x, z, r, 1.5, 1.55, y + 5.15, y + 5.35, 'metallo');
-  }
+  const altana = (x, z, r) => { if (!posa('vedetta1', x, z, r, LIBERO)) return; const v = vedetta('vedetta1', x, z, r, quota(x, z)); M.vedette.push(v); segna(x + 3.4 * v.s, z + 3.4 * v.c, r, 0.9, 1.4, true); }; // torre di guardia con la scaletta: il resto lo fa vedette.js; il centro sta in mezzo a una cella
   function acqua(x, z, r) { if (!posa('cisterna', x, z, r, { ...FERRO, m: 0.05 })) return; const m = sotto([x, z, r]); m('secchio', 0.3, -2.05, 0, LIBERO); m('tanica', -0.35, -2.15, 0.5, LIBERO); m('tanica', -0.75, -1.95, 1.3, LIBERO); } // cisterna, con quello che si riempiva ai rubinetti
   function rete(t) { // rete mimetica su sei pali: si passa sotto
     const [x, z, r] = t, p = posto(x, z, r), y = quota(x, z); ogg('reteMimetica', x, y, z, r, { libero: true }); for (const [a, b] of [[-2.75, 2.05], [2.7, 2.1], [-2.7, -1.75], [2.75, -1.8], [0.15, 0.1], [0, 2.2]]) urto(...p(a, b), r, 0.05, 0.05, y, y + 2.2, 'legno'); return sotto(t);
   }
   function presidio(b) { // altane ai varchi, comando e deposito sotto le reti, gabbioni ai lati, latrine, piazzola dell'elicottero
-    const X = (x) => b.x0 + x, Z = (z) => b.z0 + z; altana(X(38.2), Z(27.8), PI); altana(X(17.4), Z(51.3), 0); acqua(X(21.8), Z(45.6), 0.25);
+    const X = (x) => b.x0 + x, Z = (z) => b.z0 + z; altana(X(38.5), Z(27.5), 0); altana(X(17.5), Z(51.5), PI); acqua(X(21.8), Z(45.6), 0.25);
     { const t = [X(41.8), Z(39.4), -PI / 2], m = rete(t); m('radioCampo', -1.3, -0.6, 0, { ...FERRO, alto: 0.8 }); m('lampadaTavolo', -0.72, -0.68, 0.4, { libero: true, s: 0.55, su: 0.74 }); lampada(t, -0.72, 1.2, -0.6, 1.5); m('sediaPlastica', -1.5, 0.25, PI + 0.3); m('sediaPlastica', 0.4, 0.9, 0.8); m('lavagnaPiedi', 0.95, -1, 0.15); casse(m, 2, -0.75, 2); casse(m, 2.05, 0.2, 1); for (const a of [-2.35, 2.35]) m('sacchiSabbia', a, 3.15, a * 0.05, { suono: 'stoffa' }); segna(t[0], t[1], t[2], 3, 2.5, true); }
     { const t = [X(18), Z(32.6), PI / 2], m = rete(t); casse(m, -1.95, -1, 3); casse(m, -0.6, -1.05, 3); casse(m, -1.9, -0.35, 1); m('bancaleCarico', 1, -0.95, 0.06, { suono: 'legno' }); m('bidone', 2.15, -0.75); m('bidone', 2.2, 0); for (let i = 0; i < 5; i++) m('tanica', 0.35 + i * 0.34, 0.25 + qf(-0.06, 0.06), qf(-0.3, 0.3), LIBERO); m('sacchi', -1.7, 0.75, 0.2, BASSO); segna(t[0], t[1], t[2], 3, 2.5, true); }
     for (const [x, zz] of [[1.25, [28.6, 32.05, 41.8, 45.25]], [58.75, [29.5, 32.95, 42.4, 45.85]]]) for (const z of zz) if (posa('gabbioni', X(x), Z(z), PI / 2, { suono: 'pietra', alto: 1.34, m: 0.05 }) && Q() < 0.8) ogg('filoSpinato', X(x), quota(X(x), Z(z)) + 1.3, Z(z), PI / 2 + qf(-0.03, 0.03), { libero: true });
@@ -224,7 +223,7 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
     for (const [t, x, z, r] of [['sacchiSabbia', 26.5, -3.4, PI / 2], ['sacchiSabbia', 26.5, 8.6, PI / 2], ['sacchiSabbia', 25.4, -5.3, 0.3], ['riccio', 30, -6, 0.4], ['riccio', 30.5, 10.5, 1.2], ['riccio', 31.5, 2.4, 2], ['quarantena', 28.4, -7.6, PI / 2], ['torreFaro', 20.5, -15.5, -0.8], ['torreFaro', 21.5, 15.5, -2.3], ['fari', 9.5, -17, -0.5], ['cassaMilitare2', 24, 5.5, 0.2], ['cassaMilitare2', 24.2, 6.6, -0.1], ['quarantena', 4.5, 24.5, 0]]) posa(t, cx + x, cz + z, r, { suono: t === 'sacchiSabbia' ? 'stoffa' : 'metallo', stretto: t === 'riccio' || t === 'quarantena' ? 0.7 : 1 });
     for (let i = 0; i < 5; i++) posa('salma', cx + 23 + i * 0.95, cz + 13 + rf(-0.1, 0.1), rf(-0.06, 0.06), LIBERO); corsia(M.tende[1], ['coperta', '', 'salma']);
     { const m = sotto(M.tende[0]), L = LIBERO; lampada(M.tende[0], 0.9, 2, 1.33); m('radioCampo', 0.95, 0.62, 0, { ...FERRO, alto: 0.8 }); m('sediaPlastica', 0.75, 1.5, PI - 0.3, FERRO); casse(m, -1.86, 0.52, 3); casse(m, -1.86, 1.22, 2); for (const [t, a, b, g] of [['scatola', -1.6, 1.95, 0.3], ['scatola', -2.15, 2, -0.2], ['tanica', 2.25, 0.4, 0.2], ['tanica', 2.3, 0.8, -0.3], ['fogli', 0.4, 2, 0.6], ['valigia', 2.1, 2.1, 1.2]]) m(t, a, b, g, L); } // si registravano i nomi, si davano acqua e viveri
-    altana(cx + 24, cz - 10.8, PI / 2); acqua(cx - 11.2, cz + 4.6, 0.55);
+    altana(cx + 24.5, cz - 10.5, PI / 2); acqua(cx - 11.2, cz + 4.6, 0.55);
   }
 
   // ------------------------------------------------ parco: siepi attorno, giochi, tavoli, sottobosco
@@ -335,7 +334,7 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
   const bordo = (e, f, u) => { const [x, z] = pun(e, u + 0.5, e.P); return e.ruota ? mx[f * N2 + Math.floor(z) * S + Math.round(x)] : mz[f * N2 + Math.round(z) * S + Math.floor(x)]; };
   function negozi() { // tende parasole, croci, e la merce rimasta fuori
     for (const s of M.scritte) {
-      if (!s.insegna || s.y > 4) continue; const e = M.edifici[s.e]; if (pr(0.5)) for (const k of s.w > 4 ? [-1.25, 1.25] : [0]) { const [x, z, r] = muro(e, s.u + k); ogg('tendone', x, 2.02, z, r, { libero: true, s: 0.86 }); } if (s.testo === 'FARMACIA') { const [x, z, r] = muro(e, s.u + s.w / 2 + 0.35); ogg('croceFarmacia', x, 3.5, z, r, { libero: true }); }
+      if (!s.insegna || s.y > 4) continue; const e = M.edifici[s.e]; if (pr(0.5)) for (const k of s.w > 4 ? [-1.25, 1.25] : [0]) { const [x, z, r] = muro(e, s.u + k); ogg((s.e + Math.round(s.u)) & 1 ? 'tendone2' : 'tendone', x, 2.02, z, r, { libero: true, s: 0.86 }); } // le due tende di un negozio hanno lo stesso colore if (s.testo === 'FARMACIA') { const [x, z, r] = muro(e, s.u + s.w / 2 + 0.35); ogg('croceFarmacia', x, 3.5, z, r, { libero: true }); }
       for (const [t, du, d, g, come] of MERCE[s.testo] || []) if (pr(0.75)) { const [x, z, r] = muro(e, s.u + du, d); if (come === 'giu') aTerra(t, x, z, r + g); else posa(t, x, z, r + g, { m: 0.02, libero: MIS[t][1] < 0.7 || come === 'su' }); } if (pr(0.45)) { const [x, z] = muro(e, s.u + rf(-1.5, 1.5), 0.85); posa('vetri', x, z, giro(), LIBERO); }
     }
   }

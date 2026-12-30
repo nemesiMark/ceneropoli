@@ -1,6 +1,7 @@
 // Il gioco: crea i moduli, tiene gli stati (menu, gioco, pausa, negozio, fine) e il ciclo dei fotogrammi.
+import { Vector3 } from 'three';
 import { Motore } from './motore.js';
-import { U } from './materiali.js';
+import { U, vicinanza } from './materiali.js';
 import { S, N2, H, LIV, NOMI_ZONE } from './mappa.js';
 import { creaNavigazione } from './navigazione.js';
 import { creaFisica } from './fisica.js';
@@ -17,6 +18,7 @@ import { Cartina } from './cartina.js';
 import { Negozio } from './negozio.js';
 import { Menu } from './menu.js';
 import { ARMI, EQUIP } from './arsenale.js';
+import { offriScale, vedettaSotto } from './vedette.js';
 import { opzioni, partita, record, salvaPartita, cancellaPartita, segnaRecord } from './salva.js';
 
 const INIZIALI = 250, ATTESA_FINE = 4.4; // rottami all'inizio; secondi tra la morte e il verbale
@@ -74,7 +76,7 @@ export class Gioco {
   continua() { this.avvia(partita()); }
   avvia(s) {
     const { giocatore: g, M, F, NAV, orda, eff, audio, lotta, ondate, motore } = this; audio.avvia(); audio.zitti(); this.sgombera(); let r = 0; const q = s?.giocatore; let P = Array.isArray(q?.p) && q.p.length === 3 && q.p.every(Number.isFinite) ? q.p : null, posto = M.partenza;
-    if (P && P[0] > 2 && P[2] > 2 && P[0] < S - 2 && P[2] < S - 2 && Math.abs(F.appoggio(P[0], P[2], P[1] + 0.6).y - P[1]) < 0.7) { P = NAV.ripresa(...P, NAV.nodoVicino(posto[0], 0, posto[1])) || P; posto = [P[0], P[2]]; r = +q.r || 0; } g.nuovo(posto, r); if (posto !== M.partenza) { g.p.y = P[1] + 0.01; g.buono = [P[0], P[1], P[2]]; }
+    if (P && P[0] > 2 && P[2] > 2 && P[0] < S - 2 && P[2] < S - 2 && Math.abs(F.appoggio(P[0], P[2], P[1] + 0.6).y - P[1]) < 0.7) { if (!vedettaSotto(M, ...P)) P = NAV.ripresa(...P, NAV.nodoVicino(posto[0], 0, posto[1])) || P; posto = [P[0], P[2]]; r = +q.r || 0; } g.nuovo(posto, r); if (posto !== M.partenza) { g.p.y = P[1] + 0.01; g.buono = [P[0], P[1], P[2]]; }
     if (q) { for (const e of q.equip || []) if (EQUIP[e]) g.equip.add(e); g.vita = lim(+q.vita || 60, 1, 100); g.corazza = lim(+q.corazza || 0, 0, 140); } this.rottami = s ? Math.max(0, Math.floor(+s.rottami) || 0) : INIZIALI; this.tempo = s ? +s.tempo || 0 : 0;
     if (s) lotta.carica(s.lotta); else lotta.nuova(); orda.subito(g.p); ondate.nuova(s ? s.ondate.n : 0); this.recPrima = record().ondata; this.nuovo = false; this.visore = false; this.vis = 0; this.tLampo = rf(6, 14); this.colpi.length = 0; this.iGuida = s || this.recPrima > 1 ? 99 : 0; this.tGuida = 0; this.tBuio = 0;
     g.camera(0, 0); this.hud.azzera(); this.post.primo = true; motore.adatta = 1; this.quadro(20); eff.scossa = 0; this.saluto = !s; this.riprendi();
@@ -119,6 +121,7 @@ export class Gioco {
       passo: (che, vel, basso) => { this.suonoQui(PASSI[che] || `p_${che}`, basso ? 0.10 : lim(0.14 + vel * 0.055, 0.2, 0.55), rf(0.9, 1.1)); },
       salto: () => this.suonoQui('salto', 0.35, rf(0.95, 1.05)),
       atterra: (colpo, che) => { this.suonoQui(PASSI[che] || `p_${che}`, lim(colpo / 9, 0.3, 1), 0.8); if (colpo > 5) this.suonoQui('atterra', lim(colpo / 14, 0.3, 1)); this.mano.atterra(colpo); },
+      scala: () => this.suonoQui('posa', 0.3, 1.1), piolo: (che) => this.suonoQui(`p_${che}`, 0.32, rf(0.95, 1.12)),
       affanno: () => this.suonoQui('ferito', 0.18, 1.25),
       ferito: (q, tipo, x, z) => { if (this.tNo <= 0) { this.suonoQui('ferito', lim(0.35 + q * 0.02, 0.4, 0.9), rf(0.94, 1.06)); this.tNo = 0.42; } if (tipo !== 'caduta' && tipo !== 'fuoco' && tipo !== 'filo') this.hud.ferita(g.angolo(x, z), q); },
       morto: (tipo, x, z) => { this.tFine = 0; this.suonoQui('morteTua', 1); this.cartina.apri(false); this.hud.azione(''); this.segnaIl(this.ondate.n); cancellaPartita(); },
@@ -145,13 +148,18 @@ export class Gioco {
     const vero = (t - this.tPrec) / 1000, dt = lim(vero, 0, 0.05); this.tPrec = t; if (document.hidden) return; const s = this.stato;
     if (s === 'gioco') { if (dt <= 0) return; if (this.logica(dt)) { this.motore.regola(Math.min(vero, 0.06)); this.quadro(dt); } } else if (s === 'menu') { this.sfondo(dt); this.motore.regola(Math.min(vero, 0.06)); this.quadro(dt); } else if (this.rifai > 0) { this.rifai--; this.quadro(0); }
   }
-  quadro(dt) { this.orda.disegna(this.cam); this.motore.disegna(dt); }
+  quadro(dt) { this.motore.fuoco = this.puntato(this.motore.fuoco); this.orda.disegna(this.cam, this.motore.fuoco); this.motore.disegna(dt); }
+  // con l'ottica le ombre vicine si spostano attorno a ciò che si guarda: lo zombie più vicino al centro o, se manca, il punto toccato dallo sguardo
+  puntato(prima) {
+    const { cam, orda, F, giocatore: g } = this; if (vicinanza(cam) === 1) return null; const o = g.occhio, v = g.dir; let t = 0, bs = 0.12; for (const z of orda.vivi) { if (!z.visto) continue; const x = z.x - o.x, y = z.y + 1 - o.y, w = z.z - o.z, a = x * v.x + y * v.y + w * v.z, s = Math.sqrt(Math.max(0, x * x + y * y + w * w - a * a)) / a; if (a > 8 && s < bs) { bs = s; t = a; } }
+    if (!t) { const m = F.raggio(o.x, o.y, o.z, v.x, v.y, v.z, 300); t = m.preso ? m.t : 300; } const n = new Vector3(o.x + v.x * t, o.y + v.y * t, o.z + v.z * t); return prima && prima.distanceToSquared(n) < 100 ? prima : n;
+  }
   // un passo di gioco senza disegnare; falso se il gioco si è fermato
   logica(dt) {
     const { com, giocatore: g, lotta, ondate, orda, mano, eff, cam, hud, audio } = this, p = g.p; com.inizio(dt); this.tNo -= dt; if (p.vivo) { this.tempo += dt; if (this.tasti()) { com.fine(); return false; } } else if ((this.tFine += dt) > ATTESA_FINE) { com.fine(); this.fine(); return false; }
     g.passo(dt, { mira: com.mira ? Math.max(mano.mira, 0.31) : mano.mira, peso: ARMI[lotta.scelta].peso || 1, spara: com.sin ? 0 : lotta.tSparo, fermo: this.occupato }, orda); g.camera(dt, eff.scossa * (this.opz.scosse ? 1 : 0.25), mano.mira); lotta.passo(dt);
-    orda.sguardo(cam); if (dt > 0.026) { orda.passo(dt / 2, p); orda.passo(dt / 2, p); } else orda.passo(dt, p); ondate.passo(dt); this.risolviAzioni(dt);
-    mano.passo(dt, cam, { vel: g.passoA, corre: g.corre, mira: p.vivo && !this.occupato && lotta.mira, aTerra: p.aTerra, passo: g.ps, mdx: g.mdx, mdy: g.mdy, vy: p.vy, lato: g.lato, giu: !p.vivo || this.occupato || !!lotta.prova });
+    orda.sguardo(cam); if (dt > 0.026) { orda.passo(dt / 2, p); orda.passo(dt / 2, p); } else orda.passo(dt, p); ondate.passo(dt); offriScale(this); this.risolviAzioni(dt);
+    mano.passo(dt, cam, { vel: g.passoA, corre: g.corre, mira: p.vivo && !this.occupato && !g.scala && lotta.mira, aTerra: p.aTerra || !!g.scala, sale: !!g.scala, passo: g.ps, mdx: g.mdx, mdy: g.mdy, vy: p.vy, lato: g.lato, giu: !p.vivo || this.occupato || !!lotta.prova });
     this.vis += ((this.visore && p.vivo ? 1 : 0) - this.vis) * Math.min(1, dt * 9); this.post.mFin.uniforms.uVisore.value = this.vis < 0.01 ? 0 : this.vis; this.cielo(dt); this.guida(dt); this.ascolto(dt); audio.passo(dt, cam.position, g.dir); hud.passo(dt); if (this.cartina.aperta) this.cartina.passo(dt); com.fine(); return true;
   }
   // tensione della musica: quanti sono vicini e quanto
@@ -165,7 +173,7 @@ export class Gioco {
   }
   // consigli brevi: nella prima partita, poi solo quando fa buio e la torcia è spenta
   guida(dt) {
-    const { giocatore: g, motore } = this; this.tGuida += dt; const L = [[3, 'Premi K per vedere tutti i comandi'], [7, 'Premi B: con i rottami compri armi e ordigni'], [16, 'Premi M: la cartina mostra i palazzi dove si entra'], [27, 'Premi G per lanciare una granata'], [36, 'Se finisci i colpi usa V: il piede di porco basta e avanza']]; const q = L[this.iGuida]; if (q && this.tGuida > q[0]) { this.iGuida++; this.avviso(q[1]); }
+    const { giocatore: g, motore } = this; this.tGuida += dt; const L = [[3, 'Premi K per vedere tutti i comandi'], [7, 'Premi B: con i rottami compri armi e ordigni'], [16, 'Premi M: la cartina mostra i palazzi dove si entra'], [27, 'Premi G per lanciare una granata'], [36, 'Se finisci i colpi usa V: il piede di porco basta e avanza'], [48, 'Dalle torri di guardia si spara da lontano: ai piedi della scaletta premi E']]; const q = L[this.iGuida]; if (q && this.tGuida > q[0]) { this.iGuida++; this.avviso(q[1]); }
     this.tBuio = !g.torcia && !this.visore && motore.adatta > 2.9 && g.p.vivo ? this.tBuio + dt : Math.min(this.tBuio, 0); if (this.tBuio > 1.6) { this.tBuio = -90; this.avviso('È buio: premi F per la torcia'); }
   }
 

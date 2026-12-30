@@ -13,6 +13,8 @@ export const U = { // valori comuni a tutti i materiali
   uTorP: { value: v3() }, uTorD: { value: v3(0, 0, -1) }, uTorC: { value: v3() }, uNL: { value: 0 }, uLP: { value: Array.from({ length: MAXL }, () => v4()) }, uLC: { value: Array.from({ length: MAXL }, () => v3()) },
   tRum: { value: null }, uBagnato: { value: 0.6 }, uSangue: { value: 1 }, uEsp: { value: 1 },
 };
+// quanto l'ottica del fucile avvicina: 1 a occhio nudo, 0,25 a quattro ingrandimenti. Le distanze che decidono il dettaglio si moltiplicano per questo numero
+export const vicinanza = (cam) => (cam.fov < 40 ? Math.tan(cam.fov * Math.PI / 360) / 0.7536 : 1);
 
 export function creaRumore(n = 256) { // R e G: rumore a macchie distribuito in modo uniforme; B: crepe; A: grana
   const R = caso(99), d = new Uint8Array(n * n * 4), can = [];

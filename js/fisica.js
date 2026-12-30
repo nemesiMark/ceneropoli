@@ -34,7 +34,7 @@ export function creaFisica(M) {
       if (!e) { const t = M.quotaBase(x, z); if (t <= max && t > ap.y) { ap.y = t; ap.che = SUONO[suolo[k] - 1] || 'asfalto'; } }
     }
     const l = rampe.get(k); if (l) for (const s of l) { if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; const y = quotaSup(s, x, z); if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; ap.rampa = s; } }
-    const g = griglia[Math.floor(z / CU) * NU + Math.floor(x / CU)]; if (g) for (const u of g) { if (u.y1 > max || u.y1 <= ap.y || u.y1 - u.y0 < 0.02 || u.vuoto) continue; const dx = x - u.x, dz = z - u.z; if (Math.abs(dx * u.c - dz * u.s) < u.hx + r && Math.abs(dx * u.s + dz * u.c) < u.hz + r) { ap.y = u.y1; ap.che = u.suono; ap.u = u; ap.rampa = null; } }
+    const g = griglia[Math.floor(z / CU) * NU + Math.floor(x / CU)]; if (g) for (const u of g) { if (u.y1 > max || u.y1 <= ap.y || u.y1 - u.y0 < 0.02 || u.vuoto || u.liscio) continue; const dx = x - u.x, dz = z - u.z; if (Math.abs(dx * u.c - dz * u.s) < u.hx + r && Math.abs(dx * u.s + dz * u.c) < u.hz + r) { ap.y = u.y1; ap.che = u.suono; ap.u = u; ap.rampa = null; } }
     // davanzali e parapetti
     const f = Math.max(0, Math.min(LIV - 1, Math.floor((max - 0.2) / H))), b = f * N2, fx = x - Math.round(x), fz = z - Math.round(z), sopra = (t) => { const q = CORPI[t]; if (t !== B.ANTA && q && q.length && q[0][0] === 0 && q[0][1] < H) { const y = f * H + q[0][1]; if (y <= max && y > ap.y) { ap.y = y; ap.che = 'asfalto'; ap.rampa = null; } } };
     if (Math.abs(fx) < 0.24) { const i = Math.round(x); if (i > 0 && i < S) sopra(mx[b + Z * S + i]); } if (Math.abs(fz) < 0.24) { const i = Math.round(z); if (i > 0 && i < S) sopra(mz[b + i * S + X]); }
@@ -56,7 +56,7 @@ export function creaFisica(M) {
     }
     // bordi sul lato alto della finestra di celle
     for (let f = f0; f <= f1; f++) { if (x1 + 1 < S && Math.abs(x1 + 1 - x) < m) for (let j = z0; j <= z1; j++) { const c = j * S + x1 + 1, a = mx[f * N2 + c]; if (a) for (const [h0, h1] of CORPI[a]) if (f * H + h0 < y1 && f * H + h1 > y0) { rett(x1 + 1, j + 0.5, 1, 0, SOTTILE[a] ? 0.03 : mezzo(f, c, c - 1), 0.5, null); break; } } if (z1 + 1 < S && Math.abs(z1 + 1 - z) < m) for (let i = x0; i <= x1; i++) { const c = (z1 + 1) * S + i, a = mz[f * N2 + c]; if (a) for (const [h0, h1] of CORPI[a]) if (f * H + h0 < y1 && f * H + h1 > y0) { rett(i + 0.5, z1 + 1, 1, 0, 0.5, SOTTILE[a] ? 0.03 : mezzo(f, c, c - S), null); break; } } }
-    giro++; for (let j = Math.max(0, Math.floor((z - r) / CU)); j <= Math.min(NU - 1, Math.floor((z + r) / CU)); j++) for (let i = Math.max(0, Math.floor((x - r) / CU)); i <= Math.min(NU - 1, Math.floor((x + r) / CU)); i++) { const g = griglia[j * NU + i]; if (g) for (const u of g) if (u.giro !== giro) { u.giro = giro; if (u.y0 < y1 && u.y1 > y0 && !(salta && salta(u))) rett(u.x, u.z, u.c, u.s, u.hx, u.hz, u); } }
+    giro++; for (let j = Math.max(0, Math.floor((z - r) / CU)); j <= Math.min(NU - 1, Math.floor((z + r) / CU)); j++) for (let i = Math.max(0, Math.floor((x - r) / CU)); i <= Math.min(NU - 1, Math.floor((x + r) / CU)); i++) { const g = griglia[j * NU + i]; if (g) for (const u of g) if (u.giro !== giro) { u.giro = giro; if (u.y0 < y1 && u.y1 > y0 && !u.soloColpi && !(salta && salta(u))) rett(u.x, u.z, u.c, u.s, u.hx, u.hz, u); } }
     return n;
   }
   const urto = { n: 0, u: null }; // ultimo arredo toccato

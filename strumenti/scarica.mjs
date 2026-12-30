@@ -1,12 +1,13 @@
-// Scarica i materiali di partenza in una cartella temporanea. Uso: node scarica.mjs superfici|oggetti|mobili|corpi|movimenti [cartella]
-//   superfici, oggetti, mobili: Poly Haven (CC0), in /tmp/cnp/ph
+// Scarica i materiali di partenza in una cartella temporanea. Uso: node scarica.mjs superfici|oggetti|mobili|esterni|corpi|movimenti [cartella]
+//   superfici, oggetti, mobili, esterni: Poly Haven (CC0), in /tmp/cnp/ph
+//   mobili: anche i quadri e le foto di immagini.mjs (Cleveland Museum of Art, Solar System Scope, ISTAT) e le superfici di trame.mjs
 //   corpi: dati di MakeHuman (CC0) per zombie.mjs, mani.mjs e prese.mjs, in /tmp/cnp/mh/dati
 //   movimenti: file BVH di «100STYLE» (CC BY 4.0) per movimenti.mjs, in /tmp/cnp/moto
 import fs from 'node:fs';
 import path from 'node:path'; import zlib from 'node:zlib';
-import { SUPERFICI, OGGETTI, MOBILI } from './elenco.mjs';
+import { SUPERFICI, OGGETTI, MOBILI, ESTERNI } from './elenco.mjs';
 const [cosa = 'superfici', BASE = { corpi: '/tmp/cnp/mh/dati', movimenti: '/tmp/cnp/moto' }[cosa] || '/tmp/cnp/ph'] = process.argv.slice(2);
-if (!['superfici', 'oggetti', 'mobili', 'corpi', 'movimenti'].includes(cosa)) { console.log('Uso: node scarica.mjs superfici|oggetti|mobili|corpi|movimenti [cartella]'); process.exit(1); }
+if (!['superfici', 'oggetti', 'mobili', 'esterni', 'corpi', 'movimenti'].includes(cosa)) { console.log('Uso: node scarica.mjs superfici|oggetti|mobili|esterni|corpi|movimenti [cartella]'); process.exit(1); }
 const H = { 'User-Agent': 'asset-check/1.0' };
 async function scarica(url, file) {
   if (fs.existsSync(file) && fs.statSync(file).size > 0) return 0;
@@ -37,6 +38,7 @@ async function oggetto(id) {
     if (!file.startsWith(path.resolve(dir))) { console.log('percorso sospetto, salto:', p); continue; }
     peso += await scarica(f.url, file);
   }
+  const t = cosa === 'esterni' && j.Alpha?.['1k']?.png; if (t) peso += await scarica(t.url, dir + 'textures/alfa.png'); // ritaglio delle foglie: nel modello non c'è
 }
 // MakeHuman (CC0): corpo di base, scheletro, pesi e forme usate da zombie.mjs, mani.mjs e prese.mjs
 const MH = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/HEAD/makehuman/data/', U = 'macrodetails/universal-', T = 'targets/';
@@ -56,7 +58,8 @@ async function movimenti() {
   for (let p = 0; p < ind.length && ind.readUInt32LE(p) === 0x02014b50;) { const nl = ind.readUInt16LE(p + 28), nome = ind.toString('utf8', p + 46, p + 46 + nl); if (!nome.includes('__MACOSX')) voci.set(path.basename(nome), { met: ind.readUInt16LE(p + 10), cs: ind.readUInt32LE(p + 20), off: ind.readUInt32LE(p + 42) }); p += 46 + nl + ind.readUInt16LE(p + 30) + ind.readUInt16LE(p + 32); }
   return MOTI.map((n) => async () => { const f = `${BASE}/${n}.bvh`, v = voci.get(n + '.bvh'); if (fs.existsSync(f)) return; if (!v) { console.log('non trovato', n); return; } const [t] = await pezzo(v.off, v.off + 630), s = v.off + 30 + t.readUInt16LE(26) + t.readUInt16LE(28), [b] = await pezzo(s, s + v.cs - 1), d = v.met === 8 ? zlib.inflateRawSync(b) : b; fs.mkdirSync(BASE, { recursive: true }); fs.writeFileSync(f, d); peso += d.length; });
 }
-const lavori = cosa === 'superfici' ? SUPERFICI.map((s) => () => superficie(s)) : cosa === 'oggetti' || cosa === 'mobili' ? (cosa === 'mobili' ? MOBILI : OGGETTI).map((o) => () => oggetto(o)) : cosa === 'corpi' ? CORPI.map((f) => async () => { peso += await scarica(MH + f, `${BASE}/${path.basename(f)}`); }) : await movimenti();
+const IMMAGINI = cosa === 'mobili' ? await import('./immagini.mjs').then(({ INDIRIZZI, SUPER }) => [...Object.entries(INDIRIZZI).map(([f, u]) => async () => { fs.mkdirSync(`${BASE}/immagini`, { recursive: true }); peso += await scarica(u, `${BASE}/immagini/${f}`); }), ...new Set([...Object.values(SUPER).map((s) => s[0]), 'rusty_metal_02', 'rough_linen', 'curly_teddy_natural'])].map((x) => (typeof x === 'string' ? () => superficie({ id: x }) : x))) : [];
+const lavori = cosa === 'superfici' ? SUPERFICI.map((s) => () => superficie(s)) : cosa === 'esterni' ? [...ESTERNI.superfici.map((id) => () => superficie({ id })), ...ESTERNI.oggetti.map((o) => () => oggetto(o))] : cosa === 'oggetti' || cosa === 'mobili' ? [...(cosa === 'mobili' ? MOBILI : OGGETTI).map((o) => () => oggetto(o)), ...IMMAGINI] : cosa === 'corpi' ? CORPI.map((f) => async () => { peso += await scarica(MH + f, `${BASE}/${path.basename(f)}`); }) : await movimenti();
 let i = 0;
 await Promise.all(Array.from({ length: cosa === 'movimenti' ? 1 : 6 }, async () => { while (i < lavori.length) { const n = i++; try { await lavori[n](); } catch (e) { console.log('ERRORE lavoro', n, e.message); } } }));
 console.log('finito', cosa, lavori.length, (peso / 1e6).toFixed(1) + ' MB');

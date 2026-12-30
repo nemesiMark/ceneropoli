@@ -9,6 +9,13 @@ export const STRATI = [
 export const ST = {}; STRATI.forEach((s, i) => { ST[s[0]] = i; });
 // strati speciali senza immagine, calcolati nello shader
 ST.vetro = 27; ST.buio = 28; ST.vernice = 29;
+// trame fini ripetute sugli oggetti visti da vicino (strumenti/trame.mjs): nome e lato vero in metri. Le classi scritte nei vertici sono spiegate in strumenti/densita.mjs
+export const TRAME = [['legno', 0.55], ['vernice', 0.4], ['ferro', 0.6], ['stoffa', 0.271], ['pelle', 0.4], ['cemento', 0.6], ['pelo', 0.336]];
+// tinte degli oggetti di assets/esterni (indice nel vertice): colore che moltiplica la superficie e, per ultimo, quanto resta ruvida
+export const TINTE_EST = [
+  [1, 1, 1, 1], [1.35, 0.60, 0.42, 1], [1.6, 0.74, 0.45, 1], [1.55, 1.46, 1.28, 1], [0.52, 0.52, 0.53, 1], [0.40, 0.45, 0.27, 1], [1.02, 0.88, 0.64, 1], [0.24, 0.38, 0.62, 0.85],
+  [0.075, 0.075, 0.08, 0.5], [1.4, 1.34, 1.22, 1], [0.36, 0.48, 0.36, 0.9], [0.95, 0.24, 0.17, 0.9], [0.50, 0.42, 0.35, 1], [1.7, 1.66, 1.58, 0.7], [0.62, 0.52, 0.43, 1], [1.2, 0.50, 0.18, 0.9],
+];
 // tinte: moltiplicano il colore della superficie (indice nel vertice)
 export const TINTE = [
   [1, 1, 1], [1.05, 0.96, 0.84], [0.86, 0.90, 0.96], [0.98, 0.86, 0.74], [0.84, 0.92, 0.84], [1.0, 0.82, 0.78], [0.80, 0.80, 0.84], [1.12, 1.06, 0.92],

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, H, N2, caso } from './mappa.js';
 import { ST } from './strati.js';
 import { Fetta, TIPO } from './geometria.js';
-import { matMuro, matFacciata, matInfissi, matCielo, matProfondita } from './materiali.js';
+import { matMuro, matFacciata, matInfissi, matCielo, matProfondita, vicinanza } from './materiali.js';
 
 let INDICE = null;
 function indice(quad) { if (INDICE && INDICE.count >= quad * 6) return INDICE; const a = new Uint32Array(quad * 6); for (let i = 0, j = 0; i < quad; i++) { const k = i * 4; a[j++] = k; a[j++] = k + 1; a[j++] = k + 2; a[j++] = k; a[j++] = k + 2; a[j++] = k + 3; } INDICE = new THREE.BufferAttribute(a, 1); return INDICE; }
@@ -52,7 +52,8 @@ export function creaCitta(M, G) {
   return {
     gruppo, scOmbra, interni, cielo,
     aggiorna(cam) { // gli interni si disegnano solo se il palazzo è vicino
-      for (const { m, e } of interni) { const dx = Math.max(e.x0 - cam.position.x, 0, cam.position.x - e.x1), dz = Math.max(e.z0 - cam.position.z, 0, cam.position.z - e.z1); m.visible = dx * dx + dz * dz < 44 * 44; }
+      const lim = (44 / vicinanza(cam)) ** 2;
+      for (const { m, e } of interni) { const dx = Math.max(e.x0 - cam.position.x, 0, cam.position.x - e.x1), dz = Math.max(e.z0 - cam.position.z, 0, cam.position.z - e.z1); m.visible = dx * dx + dz * dz < lim; }
       mCielo.uniforms.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse);
     },
   };

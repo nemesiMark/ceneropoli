@@ -61,3 +61,9 @@ export const MOBILI = [
   'modular_fire_escape', 'water_manhole_cover', 'utility_box_02', 'planter_box_02', 'wooden_picnic_table', 'painted_wooden_bench',
   'outdoor_table_chair_set_01', 'gothic_statue', 'wooden_military_crate', 'old_military_compressor', 'tree_stump_01', 'fern_02', 'dry_branches_medium_01', 'football',
 ];
+
+// ESTERNI: superfici e piante della raccolta degli spazi aperti (verde.py, esterni.py ed esterni.mjs): alberi, siepi, erba, macerie, torrette.
+export const ESTERNI = {
+  superfici: ['japanese_sycamore', 'bark_willow_02', 'pine_bark', 'rough_wood', 'hessian_230', 'rough_linen', 'rough_concrete', 'granular_concrete', 'wood_planks_grey', 'rusty_metal_04', 'worn_corrugated_iron', 'dry_mud_field_001', 'gravel_concrete_03'],
+  oggetti: ['searsia_lucida', 'fern_02', 'nettle_plant', 'grass_medium_02', 'dandelion_01', 'periwinkle_plant', 'celandine_01'],
+};

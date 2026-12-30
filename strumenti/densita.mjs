@@ -1,0 +1,25 @@
+// Trame fini dei mobili: classe del materiale e punti al metro, in un solo byte per vertice. Lo leggono «carica» e lo shader in js/oggetti.js; le immagini le fa trame.mjs.
+// Byte = classe + 16 × indice della densità. Classi: 0 niente, 1 legno con la vena orizzontale nella carta, 2 legno con la vena verticale, 3 vernice e plastica, 4 ferro e ruggine, 5 stoffa, 6 pelle, 7 cemento e pietra, 8 pelo (peluche, lana, tappeti).
+export const CLASSI = { legno: 1, vernice: 3, ferro: 4, stoffa: 5, pelle: 6, cemento: 7, pelo: 8 };
+export const byte = (classe, D) => (classe && D > 0 ? classe + 16 * Math.min(15, Math.max(0, Math.round(Math.log(D / 40) / Math.log(1.225)))) : 0), densita = (b) => 40 * 1.225 ** (b >> 4);
+// materiali dei modelli di Poly Haven. «a|b»: a per i pezzi di colore caldo, b per gli altri
+export const MATERIE = {
+  bidoneBlu: 'vernice', bidone: 'vernice', bidoneFuoco: 'ferro', barriera: 'cemento', cestino: 'vernice', sacco: 'vernice', idrante: 'vernice', lampione: 'vernice', panchina: 'legno|vernice', gomma: 'cemento', cassa: 'legno', cassaMilitare: 'legno', cassaMunizioni: 'vernice', cassaMedica: 'vernice', autoCoperta: 'stoffa',
+  quadroStrada: 'vernice', contatore: 'vernice', condizionatore: 'vernice', tronco: 'legno', masso: 'cemento', carrello: 'vernice', scrivania: 'vernice', banco: 'legno|vernice', sediaScuola: 'legno|vernice', sedia: 'legno', divano: 'stoffa', divanoBasso: 'pelle', poltrona: 'stoffa', libreria: 'legno', scaffale: 'legno|vernice', televisore: 'vernice', letto: 'vernice',
+  sediaRotelle: 'vernice', cassettiera: 'vernice', cucina: 'vernice', armadietto: 'legno', tavolo: 'legno', lampadaAppesa: 'vernice', lampadaMuro: 'vernice', carrelloAttrezzi: 'vernice', generatore: 'vernice', bombola: 'vernice', tanica: 'vernice',
+  tavoloPranzo: 'legno', sediaPranzo: 'legno', credenza: 'legno', comodino: 'legno', mensole: 'legno', tavolino: 'legno', scaffaleLargo: 'vernice', scaffaleRuggine: 'ferro', lavagnaPiedi: 'legno|vernice', portatile: 'vernice', lampadaTavolo: 'vernice', registratoreCassa: 'vernice', cartelloBagnato: 'vernice', vaso: 'vernice', pentola: 'vernice', padella: 'vernice', bollitore: 'vernice', microonde: 'vernice',
+  scatolette: 'vernice', barattolo: 'ferro', detersivo: 'vernice', candeggina: 'vernice', sturalavandini: 'legno|vernice', scopa: 'vernice', secchio: 'legno', cassetta: 'vernice', contenitore: 'vernice', sgabello: 'vernice', sediaPlastica: 'vernice', sgabelloBar: 'vernice', microscopio: 'vernice', stampelle: 'legno', valigia: 'pelle', stereo: 'vernice', ventilatoreSoffitto: 'vernice',
+  cassettieraAttrezzi: 'vernice', cassettaAttrezzi: 'vernice', morsa: 'ferro', trapano: 'vernice', saldatrice: 'vernice', scalaLegno: 'legno', poltronaBarbiere: 'pelle', cuscini: 'stoffa', cuscini2: 'stoffa', cuscini3: 'stoffa', scalaPioli: 'ferro', tombino: 'ferro', quadroStrada2: 'vernice', fioriera: 'legno|cemento', tavoloPicnic: 'legno', panchinaLegno: 'legno', tavoloBar: 'vernice', statua: 'cemento',
+  cassaMilitare2: 'legno', compressore: 'vernice', ceppo: 'legno', pallone: 'pelle',
+};
+// un byte per vertice: ogni pezzo staccato del modello ha la sua densità e, se è di legno, il verso della vena (dove il colore cambia meno). uv in punti; leggi(vertice, x, y) dà il colore da 0 a 255
+export function trameDi(nome, { p, uv, i }, leggi) {
+  const nv = uv.length / 2, o = new Uint8Array(nv), M = MATERIE[nome]; if (!M) return o; const [A, B = A] = M.split('|'), pa = Int32Array.from({ length: nv }, (_, k) => k), capo = (k) => { while (pa[k] !== k) k = pa[k] = pa[pa[k]]; return k; }, G = new Map(), lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  for (let t = 0; t < i.length; t += 3) { const a = capo(i[t]); pa[capo(i[t + 1])] = a; pa[capo(i[t + 2])] = a; }
+  for (let t = 0; t < i.length; t += 3) {
+    const [a, b, c] = [i[t], i[t + 1], i[t + 2]], k = capo(a); let g = G.get(k); if (!g) G.set(k, (g = { a3: 0, a2: 0, x: 0, y: 0, r: 0, b: 0, n: 0 })); const e = [0, 1, 2].map((q) => p[b * 3 + q] - p[a * 3 + q]), f = [0, 1, 2].map((q) => p[c * 3 + q] - p[a * 3 + q]), u1 = uv[b * 2] - uv[a * 2], v1 = uv[b * 2 + 1] - uv[a * 2 + 1], u2 = uv[c * 2] - uv[a * 2], v2 = uv[c * 2 + 1] - uv[a * 2 + 1];
+    const s3 = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2, s2 = Math.abs(u1 * v2 - u2 * v1) / 2; g.a3 += s3; g.a2 += s2; if (s2 < 4) continue;
+    for (let q = 0; q < 6; q++) { let r = (q * 0.618 + t * 0.37) % 1, s = (q * 0.414 + t * 0.73) % 1; if (r + s > 1) { r = 1 - r; s = 1 - s; } const x = uv[a * 2] + u1 * r + u2 * s, y = uv[a * 2 + 1] + v1 * r + v2 * s, m = leggi(a, x, y), w = Math.min(s2, 400); g.x += Math.abs(lum(leggi(a, x + 1.5, y)) - lum(leggi(a, x - 1.5, y))) * w; g.y += Math.abs(lum(leggi(a, x, y + 1.5)) - lum(leggi(a, x, y - 1.5))) * w; g.r += m[0] * w; g.b += m[2] * w; g.n += w; }
+  }
+  for (const g of G.values()) { const m = g.r > g.b * 1.22 ? A : B; g.v = g.a3 > 1e-6 ? byte(m === 'legno' && g.x > g.y ? 2 : CLASSI[m], Math.sqrt(g.a2 / g.a3)) : 0; } for (let k = 0; k < nv; k++) o[k] = G.get(capo(k))?.v || 0; return o;
+}

@@ -13,8 +13,8 @@ export class Ombre {
     const c = this.camA; this.guarda(c, dir, S / 2, 0, S / 2); const inv = c.matrixWorldInverse, b = new THREE.Box3(), p = new THREE.Vector3(); for (const x of [-2, S + 2]) for (const y of [-1, 62]) for (const z of [-2, S + 2]) b.expandByPoint(p.set(x, y, z).applyMatrix4(inv));
     c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = -b.max.z - 260; c.far = -b.min.z + 1; this.matrice(c, U.uOmA, 0.00006); this.r.setRenderTarget(this.a); this.r.clear(true, true, false); for (const s of scene) this.r.render(s, c); this.r.setRenderTarget(null);
   }
-  vicino(dir, centro, scene) {
-    const c = this.camB, R = this.R; this.guarda(c, dir, 0, 0, 0); const p = centro.clone().applyMatrix4(c.matrixWorldInverse), t = 2 * R / this.nB; p.x = Math.round(p.x / t) * t; p.y = Math.round(p.y / t) * t; // a scatti interi: le ombre non tremano
+  vicino(dir, centro, scene, R = this.R) {
+    const c = this.camB; this.guarda(c, dir, 0, 0, 0); const p = centro.clone().applyMatrix4(c.matrixWorldInverse), t = 2 * R / this.nB; p.x = Math.round(p.x / t) * t; p.y = Math.round(p.y / t) * t; // a scatti interi: le ombre non tremano
     c.left = p.x - R; c.right = p.x + R; c.bottom = p.y - R; c.top = p.y + R; c.near = -p.z - 45; c.far = -p.z + 40; this.matrice(c, U.uOmB, 0.0004); this.r.setRenderTarget(this.b); this.r.clear(true, true, false); for (const s of scene) this.r.render(s, c); this.r.setRenderTarget(null);
   }
 }

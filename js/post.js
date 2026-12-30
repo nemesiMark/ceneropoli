@@ -7,22 +7,31 @@ export class Post {
   constructor(renderer, opz) { this.primo = true; this.r = renderer; this.opz = opz; this.w = this.h = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.q = new THREE.Mesh(g); this.q.frustumCulled = false; this.sc = new THREE.Scene(); this.sc.add(this.q); this.cam = new THREE.Camera(); this.materiali(); }
   materiali() {
     const T = () => ({ value: null }), V2 = () => ({ value: new THREE.Vector2() });
-    this.mAO = passo(/* glsl */ `uniform sampler2D tD; uniform mat4 uPi, uVi; uniform vec4 uPr; uniform vec2 uPx; uniform vec3 uCam, uSole; uniform sampler2DShadow tOmA; uniform mat4 uOmA; uniform float uTi, uRag; uniform int uVol;
+    // copia piccola per l'ombreggiatura di contatto: distanza dall'occhio, con il segno meno sulle foglie (il loro alfa non supera 0,99: vedi natura.js). Una lettura sola al posto di due
+    this.mZ = passo(/* glsl */ `uniform sampler2D tD, tS; uniform vec2 uPz; void main(){ float z = uPz.y/(texelFetch(tD, ivec2(gl_FragCoord.xy)*2, 0).r*2. - 1. + uPz.x); o = vec4(texture(tS, v).a < .994 ? -z : z, 0., 0., 1.); }`, { tD: T(), tS: T(), uPz: V2() });
+    this.mAO = passo(/* glsl */ `uniform sampler2D tD, tZ; uniform mat4 uPi, uVi; uniform vec4 uPr; uniform vec2 uPx; uniform vec3 uCam, uSole; uniform sampler2DShadow tOmA; uniform mat4 uOmA; uniform float uTi, uRag; uniform int uVol;
 vec3 pos(vec2 u){ float d = texture(tD, u).r; vec4 p = uPi*vec4(u*2. - 1., d*2. - 1., 1.); return p.xyz/p.w; }
+vec3 posZ(vec2 u, float z){ return vec3((u*2. - 1.)/uPr.xy*z, -z); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056, .00583715)))); }
 void main(){
-  float d0 = texture(tD, v).r; vec3 P = d0 >= 1. ? vec3((v*2. - 1.)/uPr.xy*300., -300.) : pos(v); float z = -P.z, ao = 1., g = ign(gl_FragCoord.xy), nz = clamp(z/200., 0., 1.);
+  float d0 = texelFetch(tD, ivec2(gl_FragCoord.xy)*2, 0).r; // sempre lo stesso punto dei quattro, come in mZ: se i due passaggi scelgono punti diversi, sul terreno compaiono righe scure
 #ifdef AO
-  if (d0 < .9999 && d0 > .06) { vec3 r = pos(v + vec2(uPx.x, 0.)), l = pos(v - vec2(uPx.x, 0.)), t = pos(v + vec2(0., uPx.y)), b = pos(v - vec2(0., uPx.y)); vec3 dx = abs(r.z - P.z) < abs(l.z - P.z) ? r - P : P - l, dy = abs(t.z - P.z) < abs(b.z - P.z) ? t - P : P - b, N = normalize(cross(dx, dy)); float R = uRag, rs = min(R*uPr.y*.5/z, .22), s = 0.; if (rs > uPx.y*1.5) {
-    for (int i = 0; i < CAMPIONI; i++) { float a = (float(i) + g)/float(CAMPIONI), an = a*6.2832*3. + g*6.2832; vec2 u = v + vec2(cos(an)*uPr.x/uPr.y, sin(an))*rs*(a*.9 + .06); vec3 Q = pos(u) - P; float vv = dot(Q, Q), vn = dot(Q, N), f = max(R*R - vv, 0.); s += f*f*f*max((vn - .012 - z*.0012)/(.02 + vv), 0.); }
-    ao = max(0., 1. - s*2.6/(pow(R, 6.)*float(CAMPIONI))*1.35); } }
+  vec3 P = d0 >= 1. ? vec3((v*2. - 1.)/uPr.xy*300., -300.) : posZ(v, abs(texelFetch(tZ, ivec2(gl_FragCoord.xy), 0).r));
+#else
+  vec3 P = d0 >= 1. ? vec3((v*2. - 1.)/uPr.xy*300., -300.) : pos(v);
+#endif
+  float z = -P.z, ao = 1., g = ign(gl_FragCoord.xy), nz = clamp(z/200., 0., 1.);
+#ifdef AO
+  if (d0 < .9999 && d0 > .06) { vec2 e = vec2(uPx.x, 0.), g2 = vec2(0., uPx.y); vec3 r = posZ(v + e, abs(texture(tZ, v + e).r)), l = posZ(v - e, abs(texture(tZ, v - e).r)), t = posZ(v + g2, abs(texture(tZ, v + g2).r)), b = posZ(v - g2, abs(texture(tZ, v - g2).r)); P = posZ(v, abs(texture(tZ, v).r)); vec3 dx = abs(r.z - P.z) < abs(l.z - P.z) ? r - P : P - l, dy = abs(t.z - P.z) < abs(b.z - P.z) ? t - P : P - b, N = normalize(cross(dx, dy)); float R = uRag, rs = min(R*uPr.y*.5/z, .22), s = 0.; if (rs > uPx.y*1.5) {
+    vec2 lz = vec2(textureSize(tZ, 0)); for (int i = 0; i < CAMPIONI; i++) { float a = (float(i) + g)/float(CAMPIONI), an = a*6.2832*3. + g*6.2832; vec2 u = v + vec2(cos(an)*uPr.x/uPr.y, sin(an))*rs*(a*.9 + .06); ivec2 iu = clamp(ivec2(u*lz), ivec2(0), ivec2(lz) - 1); u = (vec2(iu) + .5)/lz; float zu = texelFetch(tZ, iu, 0).r; /* posizione e distanza prese nello stesso punto, altrimenti il terreno si fa ombra da solo a righe */ vec3 Q = posZ(u, abs(zu)) - P; float vv = dot(Q, Q), vn = dot(Q, N), f = max(R*R - vv, 0.); s += f*f*f*max((vn - .012 - z*.0012)/(.02 + vv), 0.)*(zu < 0. ? .18 : 1.); } // le foglie sono sottili e lasciano passare la luce: fanno poca ombra, e quella dentro la chioma è già nel modello
+    ao = mix(max(0., 1. - s*2.6/(pow(R, 6.)*float(CAMPIONI))*1.35), 1., texture(tZ, v).r < 0. ? .55 : 0.); } }
 #endif
   float vo = 0.;
 #ifdef VOL
   { vec3 W = (uVi*vec4(P, 1.)).xyz, D = W - uCam; float L = length(D), m = min(L, 46.); D /= L; vec3 a = (uOmA*vec4(uCam, 1.)).xyz, k = (uOmA*vec4(D, 0.)).xyz; float st = m/float(PASSI), t = st*g, tr = 0.; for (int i = 0; i < PASSI; i++) { vec3 p = a + k*t; tr += texture(tOmA, p)*exp(-t*.022); t += st; } vo = tr*st*.03; float c = dot(D, uSole); vo *= .16 + .84*pow(c*.5 + .5, 5.); }
 #endif
   float e = nz*255.; o = vec4(ao, sqrt(clamp(vo*.5, 0., 1.)), floor(e)/255., fract(e));
-}`, { tD: T(), uPi: { value: new THREE.Matrix4() }, uVi: { value: new THREE.Matrix4() }, uPr: { value: new THREE.Vector4() }, uPx: V2(), uCam: { value: new THREE.Vector3() }, uSole: U.uSole, tOmA: U.tOmA, uOmA: U.uOmA, uTi: U.uT, uRag: { value: 0.85 }, uVol: { value: 1 } }, { defines: { CAMPIONI: this.opz.ao || 8, PASSI: this.opz.raggi || 10, ...(this.opz.ao ? { AO: 1 } : {}), ...(this.opz.raggi ? { VOL: 1 } : {}) } });
+}`, { tD: T(), tZ: T(), uPi: { value: new THREE.Matrix4() }, uVi: { value: new THREE.Matrix4() }, uPr: { value: new THREE.Vector4() }, uPx: V2(), uCam: { value: new THREE.Vector3() }, uSole: U.uSole, tOmA: U.tOmA, uOmA: U.uOmA, uTi: U.uT, uRag: { value: 0.85 }, uVol: { value: 1 } }, { defines: { CAMPIONI: this.opz.ao || 8, PASSI: this.opz.raggi || 10, ...(this.opz.ao ? { AO: 1 } : {}), ...(this.opz.raggi ? { VOL: 1 } : {}) } });
     this.mSf = passo(/* glsl */ `uniform sampler2D t; uniform vec2 uD; float zz(vec4 c){ return c.z + c.w/255.; }
 void main(){ vec4 c = texture(t, v); float z = zz(c), w = .28; vec2 s = c.xy*w; for (int i = 1; i < 4; i++) for (int k = -1; k < 2; k += 2) { vec4 q = texture(t, v + uD*float(i*k)); float p = (.24 - float(i)*.05)*max(0., 1. - abs(zz(q) - z)*(90./(z*22. + .12))); s += q.xy*p; w += p; } o = vec4(s/w, c.zw); }`, { t: T(), uD: V2() });
     const SAFE = 'vec3 sicuro(vec3 c){ return vec3(c.x < 1e4 ? clamp(c.x, 0., 60.) : 0., c.y < 1e4 ? clamp(c.y, 0., 60.) : 0., c.z < 1e4 ? clamp(c.z, 0., 60.) : 0.); }\n';
@@ -57,14 +66,14 @@ void main(){
   misura(w, h) { // w, h: pixel della scena
     if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.butta(); const HF = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
     const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; this.scena = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.opz.msaa, depthTexture: d, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
-    if (this.opz.ao || this.opz.raggi) { const a = () => new THREE.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); this.ao = a(); this.ao2 = a(); }
+    if (this.opz.ao || this.opz.raggi) { const a = () => new THREE.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); this.ao = a(); this.ao2 = a(); if (this.opz.ao) this.zeta = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: this.r.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); }
     this.bl = []; let bw = w >> 1, bh = h >> 1; for (let i = 0; i < 6 && bh > 8; i++) { this.bl.push(new THREE.WebGLRenderTarget(bw, bh, HF)); bw >>= 1; bh >>= 1; }
   }
-  butta() { for (const t of [this.scena, this.ao, this.ao2, ...(this.bl || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } }
+  butta() { for (const t of [this.scena, this.ao, this.ao2, this.zeta, ...(this.bl || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } }
   fai(m, dove) { this.q.material = m; this.r.setRenderTarget(dove); this.r.render(this.sc, this.cam); }
   finisci(cam, dt = 0.016) {
     const r = this.r, ac = r.autoClear; r.autoClear = false;
-    if (this.ao) { const u = this.mAO.uniforms; u.tD.value = this.scena.depthTexture; u.uPi.value.copy(cam.projectionMatrixInverse); u.uVi.value.copy(cam.matrixWorld); const p = cam.projectionMatrix.elements; u.uPr.value.set(p[0], p[5], 0, 0); u.uPx.value.set(2 / this.w, 2 / this.h); u.uCam.value.copy(cam.position); this.fai(this.mAO, this.ao); const s = this.mSf.uniforms; s.t.value = this.ao.texture; s.uD.value.set(2 / this.w, 0); this.fai(this.mSf, this.ao2); s.t.value = this.ao2.texture; s.uD.value.set(0, 2 / this.h); this.fai(this.mSf, this.ao); }
+    if (this.ao) { const u = this.mAO.uniforms; u.tD.value = this.scena.depthTexture; if (this.zeta) { const z = this.mZ.uniforms, p = cam.projectionMatrix.elements; z.tD.value = this.scena.depthTexture; z.tS.value = this.scena.texture; z.uPz.value.set(p[10], p[14]); this.fai(this.mZ, this.zeta); u.tZ.value = this.zeta.texture; } u.uPi.value.copy(cam.projectionMatrixInverse); u.uVi.value.copy(cam.matrixWorld); const p = cam.projectionMatrix.elements; u.uPr.value.set(p[0], p[5], 0, 0); u.uPx.value.set(2 / this.w, 2 / this.h); u.uCam.value.copy(cam.position); this.fai(this.mAO, this.ao); const s = this.mSf.uniforms; s.t.value = this.ao.texture; s.uD.value.set(2 / this.w, 0); this.fai(this.mSf, this.ao2); s.t.value = this.ao2.texture; s.uD.value.set(0, 2 / this.h); this.fai(this.mSf, this.ao); }
     const g = this.mGiu.uniforms; let src = this.scena.texture, w = this.w, h = this.h; for (let i = 0; i < this.bl.length; i++) { g.t.value = src; g.uP.value.set(1 / w, 1 / h); g.uPrimo.value = i ? 0 : 0.0001 + 0.9 / this.mFin.uniforms.uE.value; this.fai(this.mGiu, this.bl[i]); src = this.bl[i].texture; w = this.bl[i].width; h = this.bl[i].height; }
     if (!this.lu) this.lu = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }));
     { const u = this.mLum.uniforms, [a, b] = this.lu; u.t.value = this.scena.texture; u.tP.value = a.texture; u.uE.value = this.mFin.uniforms.uE.value; u.uK.value = 1 - Math.exp(-Math.min(dt, 1) * 1.5); u.uS.value = this.primo || dt > 1 ? 1 : 0; this.primo = false; this.fai(this.mLum, b); this.lu = [b, a]; }
