@@ -49,9 +49,10 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 | M | Cartina |
 | B | Negozio, tra un'ondata e l'altra |
 | Invio | Anticipare l'ondata |
+| K | Vedere tutti i comandi. Il gioco si ferma |
 | Esc o P | Pausa |
 
-In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi. La mappa gira con te: davanti a te è sempre in alto.
+In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi. Le cartucce gialle sono munizioni, i rombi azzurri sono rottami. Un segno sbiadito con una freccia è a un piano più alto o più basso. La mappa gira con te: davanti a te è sempre in alto.
 
 ## La città
 
@@ -142,6 +143,11 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 - Città, suoni, musica e gran parte degli arredi sono generati dal codice del gioco.
 
 ## Versioni
+
+### 1.3 (30/12/2026)
+
+- **Mappa piccola**: è più grande e mostra dove sono munizioni e rottami. Una freccia dice se sono a un piano più alto o più basso. Se non ce ne sono in vista, il segno sul bordo indica i più vicini.
+- **Tasto K**: ferma il gioco e mostra tutti i comandi. Lo stesso tasto li chiude.
 
 ### 1.2.2 (30/12/2026)
 

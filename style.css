@@ -51,8 +51,14 @@ kbd { display: inline-block; min-width: 1.6em; padding: .08em .42em .1em; border
 #hud > .targa.attesa + .tregua { display: flex; }
 .tregua kbd:not(:first-child) { margin-left: 9px; }
 
-.mini { top: 24px; right: 28px; width: 200px; height: 200px; border: 2px solid rgba(12, 13, 11, .85); }
-.tasca { top: 236px; right: 28px; text-align: right; }
+#hud { --mini: 300px; }
+#hud > .aiuto { top: 110px; left: 28px; display: flex; align-items: center; gap: 7px; font-size: 18px; }
+#hud > .targa.attesa ~ .aiuto { top: 142px; }
+.mini { top: 24px; right: 28px; width: var(--mini); height: var(--mini); border: 2px solid rgba(12, 13, 11, .85); }
+.legenda { top: calc(var(--mini) + 30px); right: 28px; display: flex; align-items: center; gap: 4px; font-size: 18px; }
+.legenda canvas { width: 20px; height: 20px; }
+.legenda canvas:last-of-type { margin-left: 10px; }
+.tasca { top: calc(var(--mini) + 62px); right: 28px; text-align: right; }
 .tasca > b { display: block; font-size: 38px; line-height: .95; }
 .tasca > span { font-size: 19px; }
 .guadagni { position: absolute; top: 68px; right: 0; display: grid; justify-items: end; gap: 3px; }
@@ -279,6 +285,7 @@ fieldset.o-r legend { float: left; width: 218px; flex: none; padding: 0; }
   .m-compra b { font-size: 29px; }
   .modulo > header p { display: none; }
 }
+@media (max-width: 1120px), (max-height: 680px) { #hud { --mini: 240px; } }
 @media (max-width: 960px) {
   .kit { left: auto; right: 214px; }
   .ordigno { right: 284px; }
@@ -287,8 +294,7 @@ fieldset.o-r legend { float: left; width: 218px; flex: none; padding: 0; }
   .arma img { width: 150px; }
   .testata, .bussola { width: 340px; }
   .testata { margin-left: -170px; }
-  .mini { width: 150px; height: 150px; }
-  .tasca { top: 186px; }
+  #hud { --mini: 200px; }
   .tasti { grid-template-columns: 1fr; }
 }
 @media (max-height: 740px) {

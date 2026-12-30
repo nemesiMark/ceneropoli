@@ -87,6 +87,7 @@ export class Gioco {
   }
   ferma(stato) { this.com.gioco = false; this.com.svuota(); this.com.lascia(); this.stato = stato; this.occupato = false; this.presa = null; this.hud.azione(''); this.audio.continuo('fiamme', false); this.audio.pausa(true); this.tPausa = performance.now(); }
   pausa() { if (this.stato !== 'gioco') return; this.cartina.apri(false); this.ferma('pausa'); this.hud.mostra(false); this.menu.mostra('pausa'); }
+  apriComandi() { this.pausa(); if (this.stato !== 'pausa') return; this.menu.torna = 'gioco'; this.menu.mostra('comandi'); this.suonoQui('clic', 0.5); } // tasto K: ferma il gioco e mostra tutti i comandi
   perso() { if (this.stato === 'gioco') this.giocatore.p.vivo ? this.pausa() : this.fine(); } // puntatore liberato: Esc, altra finestra, scheda nascosta
   apriNegozio() {
     const o = this.ondate; if (o.fase !== 'pausa') { this.avviso('Il negozio apre tra un’ondata e l’altra', 'no'); this.suonoQui('no', 0.5); return; }
@@ -100,6 +101,7 @@ export class Gioco {
   esci() { if (this.stato === 'pausa' && this.ondate.fase === 'pausa' && this.giocatore.p.vivo) this.salva(); this.com.gioco = false; this.com.lascia(); this.audio.zitti(); this.sgombera(); this.ondate.azzera(); this.hud.mostra(false); this.stato = 'menu'; this.audio.pausa(false); this.menu.mostra('inizio'); this.iSf = -1; this.sfondoNuovo(); this.tPrec = performance.now(); }
   tasto(e) { // tasti premuti fuori dal gioco
     const k = e.code, s = this.stato; if (performance.now() - (this.tPausa || 0) < 350) return; // lo stesso Esc che ha aperto la pausa non deve chiuderla
+    if (k === 'KeyK' && (s === 'pausa' || s === 'menu') && this.menu.pagina !== 'aggancia') { this.menu.tastoK(); return; }
     if (s === 'negozio') { if (k === 'KeyB' || k === 'Escape') { e.preventDefault(); this.chiudiNegozio(); } } else if (s === 'pausa') { if (k === 'Escape') { if (!this.menu.indietro()) this.riprendi(); } else if (k === 'KeyP' || (this.menu.pagina === 'aggancia' && k !== 'Tab')) this.riprendi(); } else if (s === 'menu' && k === 'Escape') this.menu.indietro();
   }
 
@@ -133,7 +135,7 @@ export class Gioco {
 
   // ---------------------------------------------------------------- tasti del gioco; vero se cambia lo stato
   tasti() {
-    const { com, giocatore: g } = this; if (com.preso('KeyP')) { this.pausa(); return true; } if (com.preso('KeyB')) { this.apriNegozio(); if (this.stato !== 'gioco') return true; }
+    const { com, giocatore: g } = this; if (com.preso('KeyP')) { this.pausa(); return true; } if (com.preso('KeyK')) { this.apriComandi(); return true; } if (com.preso('KeyB')) { this.apriNegozio(); if (this.stato !== 'gioco') return true; }
     if (com.preso('KeyF')) { g.torcia = !g.torcia; this.suonoQui('accende', 0.5, g.torcia ? 1.05 : 0.9); } if (com.preso('KeyM')) { this.cartina.apri(); this.suonoQui('clic', 0.5, 0.8); } if (this.cartina.aperta && (com.clicS || com.clicD)) { this.cartina.apri(false); com.clicS = com.sin = false; }
     if (com.preso('KeyN')) { if (g.equip.has('visore')) { this.visore = !this.visore; this.suonoQui('accende', 0.6, this.visore ? 1.4 : 1.1); } else { this.avviso('Il visore notturno si compra nel negozio', 'no'); this.suonoQui('no', 0.4); } } return false;
   }
@@ -163,7 +165,7 @@ export class Gioco {
   }
   // consigli brevi: nella prima partita, poi solo quando fa buio e la torcia è spenta
   guida(dt) {
-    const { giocatore: g, motore } = this; this.tGuida += dt; const L = [[7, 'Premi B: con i rottami compri armi e ordigni'], [16, 'Premi M: la cartina mostra i palazzi dove si entra'], [27, 'Premi G per lanciare una granata'], [36, 'Se finisci i colpi usa V: il piede di porco basta e avanza']]; const q = L[this.iGuida]; if (q && this.tGuida > q[0]) { this.iGuida++; this.avviso(q[1]); }
+    const { giocatore: g, motore } = this; this.tGuida += dt; const L = [[3, 'Premi K per vedere tutti i comandi'], [7, 'Premi B: con i rottami compri armi e ordigni'], [16, 'Premi M: la cartina mostra i palazzi dove si entra'], [27, 'Premi G per lanciare una granata'], [36, 'Se finisci i colpi usa V: il piede di porco basta e avanza']]; const q = L[this.iGuida]; if (q && this.tGuida > q[0]) { this.iGuida++; this.avviso(q[1]); }
     this.tBuio = !g.torcia && !this.visore && motore.adatta > 2.9 && g.p.vivo ? this.tBuio + dt : Math.min(this.tBuio, 0); if (this.tBuio > 1.6) { this.tBuio = -90; this.avviso('È buio: premi F per la torcia'); }
   }
 

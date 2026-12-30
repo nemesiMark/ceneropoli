@@ -1,17 +1,19 @@
 // Interfaccia durante il gioco: bussola, targa dell'ondata, vita, armi, mirino, avvisi. Tocca la pagina solo quando un valore cambia.
 import { ARMI, ORDIGNI, LIVELLO_MAX } from './arsenale.js';
+import { segno } from './cartina.js';
 const RAD = Math.PI / 180, lim = (x, a, b) => (x < a ? a : x > b ? b : x), GIRO = Math.PI * 2, norm = (a) => { a %= GIRO; return a > Math.PI ? a - GIRO : a < -Math.PI ? a + GIRO : a; };
-const LATO = 200; // lato della mappa piccola, in punti
+const LATO = 300; // lato della mappa piccola, in punti: nelle finestre strette la rimpicciolisce «--mini» in style.css
 export const numero = (n) => Math.floor(n).toLocaleString('it-IT', { useGrouping: 'always' });
 const HTML = `
 <div class="ottica" hidden><svg viewBox="-50 -50 100 100"><path d="M-50 0H-2.4M2.4 0H50M0 -50V-2.4M0 2.4V50"/><path class="spesso" d="M-50 0H-17M17 0H50M0 17V50"/><path d="M-12 -1V1M-8 -1V1M-4 -1V1M4 -1V1M8 -1V1M12 -1V1M-1 4H1M-1 8H1M-1 12H1"/><circle r=".28"/></svg></div>
 <div class="testata"><canvas class="bussola"></canvas><div class="capo" hidden><span></span><i><b></b></i></div></div>
-<div class="targa"><div class="adr"><b class="t-n"></b><b class="t-r"></b></div><div class="targa-t"><span>ondata</span><span class="t-e"></span></div></div><p class="tregua"><kbd>B</kbd> negozio <kbd>M</kbd> cartina <kbd>Invio</kbd> comincia subito</p>
+<div class="targa"><div class="adr"><b class="t-n"></b><b class="t-r"></b></div><div class="targa-t"><span>ondata</span><span class="t-e"></span></div></div><p class="tregua"><kbd>B</kbd> negozio <kbd>M</kbd> cartina <kbd>Invio</kbd> comincia subito</p><p class="aiuto"><kbd>K</kbd> comandi</p>
 <div class="annuncio"><h2></h2><p></p></div>
 <div class="mirino"><i></i><i></i><i></i><i></i><u></u></div><div class="segno"><i></i><i></i><i></i><i></i></div><div class="ferite"></div>
 <div class="azione" hidden><kbd>E</kbd><span></span><i><b></b></i></div>
 <div class="avvisi" role="status"></div>
 <canvas class="mini"></canvas>
+<p class="legenda"><canvas data-s="munizioni"></canvas>munizioni<canvas data-s="rottami"></canvas>rottami</p>
 <div class="tasca"><b class="s-r"></b><span>rottami</span><div class="guadagni"></div></div>
 <div class="stato"><div class="riga corazza" hidden><b></b><span>corazza</span><i><em></em></i></div><div class="riga vita"><b></b><span>vita</span><i><em></em></i></div><div class="riga fiato"><i><em></em></i></div></div>
 <div class="kit"><img src="assets/armi/icona-siringa.webp" alt=""><b></b><kbd>H</kbd></div>
@@ -23,7 +25,7 @@ export class Hud {
     this.G = G; this.el = el; el.innerHTML = HTML; const q = (s) => el.querySelector(s); this.q = { buss: q('.bussola'), capo: q('.capo'), capoN: q('.capo span'), capoB: q('.capo b'), n: q('.t-n'), r: q('.t-r'), e: q('.t-e'), targa: q('.targa'), ann: q('.annuncio'), annT: q('.annuncio h2'), annS: q('.annuncio p'), mir: q('.mirino'), segno: q('.segno'), ferite: q('.ferite'), az: q('.azione'), azT: q('.azione span'), azI: q('.azione i'), azB: q('.azione b'), avv: q('.avvisi'), rott: q('.s-r'), guad: q('.guadagni'), vita: q('.vita b'), vitaB: q('.vita em'), vitaR: q('.vita'), cor: q('.corazza'), corN: q('.corazza b'), corB: q('.corazza em'), fiato: q('.fiato'), fiatoB: q('.fiato em'), kit: q('.kit'), kitN: q('.kit b'), arma: q('.arma'), armaI: q('.arma img'), armaN: q('.arma-n span'), liv: q('.liv'), col: q('.colpi b'), ris: q('.colpi span'), colpi: q('.colpi'), ord: q('.ordigno'), ordI: q('.ordigno img'), ordN: q('.ordigno b'), ott: q('.ottica') };
     this.v = {}; this.ultimi = []; this.gT = 0; this.gV = 0; this.tB = 0; this.annA = null; this.ctx = this.q.buss.getContext('2d'); this.mini = el.querySelector('.mini'); this.cMini = this.mini.getContext('2d'); this.misura(); this.ferPool = Array.from({ length: 5 }, () => this.q.ferite.appendChild(document.createElement('i'))); this.iF = 0;
   }
-  misura() { const c = this.q.buss, d = Math.min(2, devicePixelRatio || 1), w = 420, h = 44; c.width = w * d; c.height = h * d; this.dB = d; this.v.dir = null; this.mini.width = this.mini.height = LATO * d; }
+  misura() { const c = this.q.buss, d = Math.min(2, devicePixelRatio || 1), w = 420, h = 44; c.width = w * d; c.height = h * d; this.dB = d; this.v.dir = null; this.mini.width = this.mini.height = LATO * d; for (const e of this.el.querySelectorAll('.legenda canvas')) { e.width = e.height = 20 * d; const x = e.getContext('2d'); x.scale(d, d); segno(x, e.dataset.s, 10, 10.5, 7); } }
   mostra(v) { this.el.hidden = !v; }
   // scrive solo se il valore è cambiato
   tx(k, e, t) { if (this.v[k] !== t) { this.v[k] = t; e.textContent = t; } }

@@ -1,6 +1,13 @@
 // Cartina della città (tasto M): un foglio di carta tecnica disegnato una volta sola, con sopra le posizioni aggiornate.
 import { S, NOMI_ZONE, caso } from './mappa.js';
-const L = 1440, K = L / (S + 24), O = 12 * K, INK = '#1B1D1A', ADR = '#E06A10', VEDE = 60; // VEDE: metri mostrati dalla mappa piccola attorno a chi gioca
+const L = 1440, K = L / (S + 24), O = 12 * K, INK = '#1B1D1A', SEGNI = { munizioni: '#FFD21F', rottami: '#35B6F2' }, ADR = '#E06A10', VEDE = 60; // VEDE: metri mostrati dalla mappa piccola attorno a chi gioca
+// segno di un oggetto da raccogliere, uguale sulla mappa piccola e nella legenda: munizioni = cartuccia gialla, rottami = rombo azzurro
+export function segno(c, tipo, x, y, r) {
+  c.fillStyle = SEGNI[tipo]; c.strokeStyle = 'rgba(12,13,11,.95)'; c.lineWidth = 1.6; c.lineJoin = 'round'; c.beginPath();
+  if (tipo === 'munizioni') { const l = r * 0.58; c.moveTo(x - l, y + r); c.lineTo(x - l, y - r * 0.25); c.quadraticCurveTo(x - l, y - r, x, y - r * 1.25); c.quadraticCurveTo(x + l, y - r, x + l, y - r * 0.25); c.lineTo(x + l, y + r); c.closePath(); c.moveTo(x - l, y + r * 0.45); c.lineTo(x + l, y + r * 0.45); }
+  else { c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); }
+  c.fill(); c.stroke();
+}
 export class Cartina {
   constructor(G, el) { this.G = G; this.el = el; el.innerHTML = '<div class="cartina-foglio"><canvas></canvas></div>'; this.c = el.querySelector('canvas'); this.c.width = this.c.height = L; this.x = this.c.getContext('2d'); this.aperta = false; this.t = 0; }
   apri(v = !this.aperta) { this.aperta = v; this.el.hidden = !v; if (v) { this.t = 0; this.disegna(); } }
@@ -30,14 +37,19 @@ export class Cartina {
     if (o.fase === 'ondata') for (const z of G.orda.vivi) if (z.T.capo || o.restano <= 5) { c.fillStyle = '#B3261E'; c.beginPath(); c.arc(X(z.x), X(z.z), z.T.capo ? 11 : 8, 0, 7); c.fill(); }
     c.save(); c.translate(X(g.p.x), X(g.p.z)); c.rotate(-g.r); c.fillStyle = ADR; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -22); c.lineTo(15, 16); c.lineTo(0, 7); c.lineTo(-15, 16); c.closePath(); c.stroke(); c.fill(); c.restore();
   }
-  // mappa piccola, sempre visibile: gira con chi gioca, che sta al centro (verde) e guarda sempre verso l'alto. Nemici in rosso: chi è oltre il bordo resta sul bordo, più piccolo. La N segna il nord
+  // mappa piccola, sempre visibile: gira con chi gioca, che sta al centro (verde) e guarda sempre verso l'alto. Nemici in rosso: chi è oltre il bordo resta sul bordo, più piccolo. La N segna il nord. Munizioni e rottami hanno il loro segno: sbiadito e con una freccia se sono a un altro piano
   piccola(c, lato) {
     const { G } = this, g = G.giocatore, p = g.p, m = lato / 2, k = m / VEDE, s = Math.sin(g.r), t = Math.cos(g.r); this.muta ||= this.stampa(false);
     c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, lato, lato); c.save(); c.translate(m, m); c.rotate(g.r); c.scale(k / K, k / K); c.drawImage(this.muta, -O - p.x * K, -O - p.z * K); c.restore();
     c.fillStyle = 'rgba(30,150,50,.38)'; c.beginPath(); c.moveTo(m, m); c.arc(m, m, 24, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fill();
     const n = (m - 11) / Math.max(Math.abs(s), Math.abs(t)), nx = m + s * n, ny = m - t * n; c.fillStyle = INK; c.beginPath(); c.arc(nx, ny, 9, 0, 7); c.fill(); c.fillStyle = '#F0842F'; c.font = '700 15px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1);
     c.strokeStyle = 'rgba(12,13,11,.9)'; c.lineWidth = 1.2; const punto = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); };
-    for (const z of G.orda.vivi) { const a = (z.x - p.x) * k, b = (z.z - p.z) * k, x = a * t - b * s, y = a * s + b * t, f = Math.max(Math.abs(x), Math.abs(y)) / (m - 6), u = f > 1 ? 1 / f : 1; punto(m + x * u, m + y * u, (z.T.capo ? 6.5 : 4) * (f > 1 ? 0.7 : 1), '#E0281C'); }
+    const gira = (o) => { const a = (o.x - p.x) * k, b = (o.z - p.z) * k; return [a * t - b * s, a * s + b * t]; }, orlo = m - 9, vicino = {}, dentro = {};
+    const oggetto = (o, x, y, r) => { const dy = o.y - p.y, altro = Math.abs(dy) > 2.6; c.globalAlpha = altro ? 0.62 : 1; segno(c, o.tipo, m + x, m + y, r); c.globalAlpha = 1; if (altro) { const v = dy > 0 ? -1 : 1, X = m + x + r + 4, Y = m + y; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(X, Y + 4.5 * v); c.lineTo(X + 4, Y - 2.5 * v); c.lineTo(X - 4, Y - 2.5 * v); c.closePath(); c.stroke(); c.fill(); } };
+    for (const o of G.ondate.oggetti) { if (!SEGNI[o.tipo]) continue; const [x, y] = gira(o); if (Math.max(Math.abs(x), Math.abs(y)) <= orlo) { dentro[o.tipo] = true; oggetto(o, x, y, 6.5); } else { const d = Math.hypot(x, y); if (!(vicino[o.tipo]?.d < d)) vicino[o.tipo] = { o, x, y, d }; } }
+    for (const n in vicino) if (!dentro[n]) { const { o, x, y } = vicino[n], u = orlo / Math.max(Math.abs(x), Math.abs(y)); oggetto(o, x * u, y * u, 5); } // nessuno in vista: il più vicino resta sul bordo
+    c.strokeStyle = 'rgba(12,13,11,.9)'; c.lineWidth = 1.2;
+    for (const z of G.orda.vivi) { const [x, y] = gira(z), f = Math.max(Math.abs(x), Math.abs(y)) / (m - 6), u = f > 1 ? 1 / f : 1; punto(m + x * u, m + y * u, (z.T.capo ? 6.5 : 4) * (f > 1 ? 0.7 : 1), '#E0281C'); }
     punto(m, m, 5.5, '#35C94A');
   }
 }
