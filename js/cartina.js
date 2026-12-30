@@ -1,9 +1,10 @@
 // Cartina della città (tasto M): un foglio di carta tecnica disegnato una volta sola, con sopra le posizioni aggiornate.
 import { S, NOMI_ZONE, caso } from './mappa.js';
-const L = 1440, K = L / (S + 24), O = 12 * K, INK = '#1B1D1A', ADR = '#E06A10';
+const L = 1440, K = L / (S + 24), O = 12 * K, INK = '#1B1D1A', ADR = '#E06A10', VEDE = 60; // VEDE: metri mostrati dalla mappa piccola attorno a chi gioca
 export class Cartina {
   constructor(G, el) { this.G = G; this.el = el; el.innerHTML = '<div class="cartina-foglio"><canvas></canvas></div>'; this.c = el.querySelector('canvas'); this.c.width = this.c.height = L; this.x = this.c.getContext('2d'); this.aperta = false; this.t = 0; }
-  apri(v = !this.aperta) { this.aperta = v; this.el.hidden = !v; if (v) { this.base ||= this.stampa(); this.t = 0; this.disegna(); } }
+  apri(v = !this.aperta) { this.aperta = v; this.el.hidden = !v; if (v) { this.t = 0; this.disegna(); } }
+  get foglio() { return (this.base ||= this.stampa()); }
   // il foglio: isolati, palazzi, nomi, griglia, pieghe
   stampa() {
     const M = this.G.M, r = caso(77), f = document.createElement('canvas'); f.width = f.height = L; const c = f.getContext('2d'), X = (v) => O + v * K, box = (x0, z0, x1, z1) => c.rect(X(x0), X(z0), (x1 - x0) * K, (z1 - z0) * K);
@@ -23,10 +24,17 @@ export class Cartina {
   }
   passo(dt) { if (this.aperta && (this.t -= dt) < 0) { this.t = 0.05; this.disegna(); } }
   disegna() {
-    const { x: c, G } = this, X = (v) => O + v * K, g = G.giocatore, o = G.ondate; c.drawImage(this.base, 0, 0); const quad = (x, z, r, col) => { c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.rect(X(x) - r, X(z) - r, r * 2, r * 2); c.fill(); c.stroke(); };
+    const { x: c, G } = this, X = (v) => O + v * K, g = G.giocatore, o = G.ondate; c.drawImage(this.foglio, 0, 0); const quad = (x, z, r, col) => { c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.rect(X(x) - r, X(z) - r, r * 2, r * 2); c.fill(); c.stroke(); };
     for (const D of G.lotta.difese) quad(D.x, D.z, 6, D.id === 'torretta' ? '#2F5D8A' : '#8D9382'); for (const m of G.lotta.mine) { c.fillStyle = INK; c.beginPath(); c.arc(X(m.x), X(m.z), 5, 0, 7); c.fill(); }
     if (o.cassa) { quad(o.cassa.x, o.cassa.z, 13, ADR); c.fillStyle = INK; c.font = '700 22px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('C', X(o.cassa.x), X(o.cassa.z) + 1); }
     if (o.fase === 'ondata') for (const z of G.orda.vivi) if (z.T.capo || o.restano <= 5) { c.fillStyle = '#B3261E'; c.beginPath(); c.arc(X(z.x), X(z.z), z.T.capo ? 11 : 8, 0, 7); c.fill(); }
     c.save(); c.translate(X(g.p.x), X(g.p.z)); c.rotate(-g.r); c.fillStyle = ADR; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -22); c.lineTo(15, 16); c.lineTo(0, 7); c.lineTo(-15, 16); c.closePath(); c.stroke(); c.fill(); c.restore();
+  }
+  // mappa piccola, sempre visibile: nord in alto, chi gioca al centro (verde, con la direzione dello sguardo), nemici in rosso. Chi è oltre il bordo resta sul bordo, più piccolo
+  piccola(c, lato) {
+    const { G } = this, g = G.giocatore, p = g.p, m = lato / 2, k = m / VEDE, q = VEDE * K, orlo = m - 6; c.fillStyle = '#C3C8B8'; c.fillRect(0, 0, lato, lato); c.drawImage(this.foglio, O + p.x * K - q, O + p.z * K - q, q * 2, q * 2, 0, 0, lato, lato);
+    c.strokeStyle = 'rgba(12,13,11,.9)'; c.lineWidth = 1.2; const punto = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); };
+    for (const z of G.orda.vivi) { const x = (z.x - p.x) * k, y = (z.z - p.z) * k, f = Math.max(Math.abs(x), Math.abs(y)) / orlo, u = f > 1 ? 1 / f : 1; punto(m + x * u, m + y * u, (z.T.capo ? 6.5 : 4) * (f > 1 ? 0.7 : 1), '#E0281C'); }
+    c.save(); c.translate(m, m); c.rotate(-g.r); c.fillStyle = 'rgba(30,150,50,.38)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 24, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fill(); c.restore(); punto(m, m, 5.5, '#35C94A');
   }
 }

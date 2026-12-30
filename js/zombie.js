@@ -7,13 +7,13 @@ const INF = 65535, TAU = Math.PI * 2, ca = Math.random, rf = (a, b) => a + ca() 
 const FERMI = ['fermo1', 'fermo2', 'fermoUbriaco1', 'fermoUbriaco2'];
 const LENTI = ['cammina1', 'cammina2', 'trascina1', 'trascina2', 'zoppica1', 'zoppica2', 'ubriaco1', 'ubriaco2', 'storto1', 'spento1', 'spento2', 'curvo1', 'cedevole1', 'ciabatta1', 'cieco1']; // ognuno prende un passo adatto alla sua velocità: vedi andatura()
 export const TIPI = {
-  vagante: { nome: 'Vagante', vita: 100, vel: [0.75, 1.35], danno: 12, corpi: [0, 0, 1, 1, 2, 3, 3, 4], moti: LENTI, premio: 10, scala: [0.95, 1.05] },
-  corridore: { nome: 'Corridore', vita: 75, vel: [3.0, 4.0], danno: 9, corpi: [0, 1, 3], moti: ['scatta1', 'scatta2', 'scattaCurvo', 'scattaRapace', 'scattaZoppo'], premio: 16, scala: [0.94, 1.02], ferite: 0.55 },
-  strisciante: { nome: 'Strisciante', vita: 60, vel: [1.0, 1.5], danno: 8, corpi: [0, 1, 3, 4], moti: ['striscia1'], premio: 10, scala: [0.95, 1.04], terra: true, ferite: 0.75 },
-  gonfio: { nome: 'Gonfio', vita: 230, vel: [0.7, 0.95], danno: 20, corpi: [5], moti: ['pesante1', 'pesante2', 'trascina2', 'ciabatta1'], premio: 22, scala: [1.04, 1.12], raggio: 0.4 },
-  corazzato: { nome: 'Corazzato', vita: 260, vel: [1.1, 1.6], danno: 18, corpi: [6], moti: ['pesante1', 'cedevole1', 'trascina1', 'basso1'], premio: 26, scala: [1.02, 1.08], corazza: true },
-  sputatore: { nome: 'Sputatore', vita: 130, vel: [1.0, 1.4], danno: 14, corpi: [4, 2], moti: ['trascina1', 'zoppica1', 'curvo1', 'basso1'], premio: 24, scala: [1, 1.06], tinta: [0.55, 0.62, 0.32], sputa: true },
-  colosso: { nome: 'Colosso', vita: 2600, vel: [1.5, 1.9], danno: 42, corpi: [7], moti: ['pesante1', 'pesante2'], premio: 220, scala: [1.34, 1.38], raggio: 0.52, capo: true, ferite: 0.5 },
+  vagante: { nome: 'Vagante', vita: 100, vel: [0.75, 1.35], danno: 12, corpi: [0, 0, 1, 1, 2, 3, 3, 4], moti: LENTI, premio: 18, scala: [0.95, 1.05] },
+  corridore: { nome: 'Corridore', vita: 75, vel: [3.0, 4.0], danno: 9, corpi: [0, 1, 3], moti: ['scatta1', 'scatta2', 'scattaCurvo', 'scattaRapace', 'scattaZoppo'], premio: 28, scala: [0.94, 1.02], ferite: 0.55 },
+  strisciante: { nome: 'Strisciante', vita: 60, vel: [1.0, 1.5], danno: 8, corpi: [0, 1, 3, 4], moti: ['striscia1'], premio: 18, scala: [0.95, 1.04], terra: true, ferite: 0.75 },
+  gonfio: { nome: 'Gonfio', vita: 230, vel: [0.7, 0.95], danno: 20, corpi: [5], moti: ['pesante1', 'pesante2', 'trascina2', 'ciabatta1'], premio: 38, scala: [1.04, 1.12], raggio: 0.4 },
+  corazzato: { nome: 'Corazzato', vita: 260, vel: [1.1, 1.6], danno: 18, corpi: [6], moti: ['pesante1', 'cedevole1', 'trascina1', 'basso1'], premio: 45, scala: [1.02, 1.08], corazza: true },
+  sputatore: { nome: 'Sputatore', vita: 130, vel: [1.0, 1.4], danno: 14, corpi: [4, 2], moti: ['trascina1', 'zoppica1', 'curvo1', 'basso1'], premio: 42, scala: [1, 1.06], tinta: [0.55, 0.62, 0.32], sputa: true },
+  colosso: { nome: 'Colosso', vita: 2600, vel: [1.5, 1.9], danno: 42, corpi: [7], moti: ['pesante1', 'pesante2'], premio: 380, scala: [1.34, 1.38], raggio: 0.52, capo: true, ferite: 0.5 },
 };
 const CHIARE = [[0.62, 0.6, 0.55], [0.46, 0.47, 0.5], [0.6, 0.52, 0.4], [0.3, 0.31, 0.34]];
 const STOFFE = [ // tinte della maglia per ogni corpo: maglietta, camicia a quadri, camicia da ufficio, camicetta, camice, canotta, mimetica, torso nudo

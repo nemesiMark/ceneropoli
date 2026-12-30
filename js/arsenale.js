@@ -1,13 +1,13 @@
 // Dati di armi, ordigni, difese ed equipaggiamento: qui si regola l'equilibrio del gioco. Danni per colpo, tempi in secondi, angoli in gradi.
 export const MUNIZIONI = {
-  corte: { nome: 'Colpi da pistola', dose: 60, prezzo: 45, max: 300, inizio: 60 },
-  cartucce: { nome: 'Cartucce', dose: 16, prezzo: 60, max: 72 },
-  lunghe: { nome: 'Colpi da fucile', dose: 90, prezzo: 100, max: 360 },
-  precisione: { nome: 'Colpi di precisione', dose: 15, prezzo: 80, max: 60 },
-  nastro: { nome: 'Nastri', dose: 120, prezzo: 170, max: 480 },
-  benzina: { nome: 'Benzina', dose: 100, prezzo: 110, max: 300 },
-  bombe: { nome: 'Granate da 40', dose: 6, prezzo: 170, max: 30 },
-  celle: { nome: 'Celle', dose: 10, prezzo: 150, max: 50 },
+  corte: { nome: 'Colpi da pistola', dose: 90, prezzo: 45, max: 450, inizio: 120 },
+  cartucce: { nome: 'Cartucce', dose: 24, prezzo: 60, max: 108 },
+  lunghe: { nome: 'Colpi da fucile', dose: 130, prezzo: 100, max: 540 },
+  precisione: { nome: 'Colpi di precisione', dose: 22, prezzo: 80, max: 90 },
+  nastro: { nome: 'Nastri', dose: 180, prezzo: 170, max: 720 },
+  benzina: { nome: 'Benzina', dose: 150, prezzo: 110, max: 450 },
+  bombe: { nome: 'Granate da 40', dose: 9, prezzo: 170, max: 45 },
+  celle: { nome: 'Celle', dose: 15, prezzo: 150, max: 75 },
 };
 // posto: tasto; rosa: apertura del tiro a braccio / in mira; rinculo: [su, di lato, indietro]; pos: posizione a riposo (destra, alto, avanti); mirino: distanza dell'occhio e campo visivo in mira
 export const ARMI = {
@@ -53,7 +53,7 @@ export const EQUIP = {
   visore: { nome: 'Visore notturno', prezzo: 700, unico: true, note: 'Si accende con N. Vedi nelle stanze buie.' },
   riflessi: { nome: 'Adrenalina', prezzo: 900, unico: true, note: 'Ricarichi un quarto più in fretta e recuperi il fiato prima.' },
 };
-export const nZombie = (n) => Math.round(8 + 5 * n + 0.6 * n * n), premioOndata = (n) => 60 + 30 * n;
+export const nZombie = (n) => Math.round(8 + 5 * n + 0.6 * n * n), premioOndata = (n) => 120 + 50 * n;
 // composizione di un'ondata: quote per tipo, che crescono col numero dell'ondata
 export function composizione(n) { const q = { vagante: 1, strisciante: n > 1 ? 0.12 : 0, corridore: n < 3 ? 0 : Math.min(0.55, 0.12 + (n - 3) * 0.035), gonfio: n < 5 ? 0 : Math.min(0.14, 0.05 + (n - 5) * 0.01), corazzato: n < 6 ? 0 : Math.min(0.3, 0.06 + (n - 6) * 0.018), sputatore: n < 8 ? 0 : Math.min(0.16, 0.05 + (n - 8) * 0.012) }; return q; }
 export const colossi = (n) => (n % 5 ? 0 : Math.max(1, Math.floor(n / 10) + (n >= 10 ? 1 : 0)));

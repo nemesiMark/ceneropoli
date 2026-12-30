@@ -51,6 +51,8 @@ La partita si salva a ogni ondata superata, nel browser che usi. Se muori ripart
 | Invio | Anticipare l'ondata |
 | Esc o P | Pausa |
 
+In alto a destra una piccola mappa mostra i 60 metri attorno a te: tu sei il pallino verde, i nemici sono i pallini rossi.
+
 ## La città
 
 La città misura circa 480 metri per lato. Ha 240 edifici: in 54 si entra e si sale fino al tetto. Le zone sono centro, case popolari, vie dei negozi, zona industriale, ospedale, scuola, parco, campo militare e Piazza dell'Evacuazione.
@@ -140,6 +142,12 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 - Città, suoni, musica e gran parte degli arredi sono generati dal codice del gioco.
 
 ## Versioni
+
+### 1.2 (30/12/2026)
+
+- **Mappa piccola**: in alto a destra c'è una mappa sempre visibile, con il nord in alto. Il pallino verde sei tu, i pallini rossi sono i nemici. Un nemico oltre il bordo resta segnato sul bordo.
+- **Rottami**: ogni zombie ne dà circa il 75% in più. Aumentano anche i rottami trovati in giro, il premio di fine ondata, quelli nella cassa e quelli iniziali (250).
+- **Munizioni**: si comincia con 120 colpi di riserva per la pistola invece di 60. Ogni dose contiene circa metà colpi in più allo stesso prezzo, e se ne portano metà in più. Gli zombie lasciano oggetti quasi il doppio delle volte.
 
 ### 1.1.1 (30/12/2026)
 

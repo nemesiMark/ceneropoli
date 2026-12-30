@@ -19,7 +19,7 @@ import { Menu } from './menu.js';
 import { ARMI, EQUIP } from './arsenale.js';
 import { opzioni, partita, record, salvaPartita, cancellaPartita, segnaRecord } from './salva.js';
 
-const INIZIALI = 120, ATTESA_FINE = 4.4; // rottami all'inizio; secondi tra la morte e il verbale
+const INIZIALI = 250, ATTESA_FINE = 4.4; // rottami all'inizio; secondi tra la morte e il verbale
 const CARATTERI = ['500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '400 16px Barlow', '600 16px Barlow', '400 16px "Courier Prime"', '700 16px "Courier Prime"'];
 const PASSI = { pietra: 'p_piastrelle', stoffa: 'p_moquette' };
 // inquadrature dietro al menu: posizione, direzione e inclinazione all'inizio e alla fine, momento del giorno, dove camminano gli zombie

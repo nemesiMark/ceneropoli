@@ -87,7 +87,7 @@ export class Ondate {
   morto(z) {
     const { G } = this, { eff, orda, lotta, giocatore: g, F } = G, [x, y, w] = [z.P[6], z.P[7], z.P[8]]; if (z.fuori) return; if (this.fase === 'ondata') this.uccisi++; lotta.stat.uccisioni++; const testa = z.zonaM === 'testa' && z.causa === 'colpo', q = Math.round(z.premio * (testa ? 1.5 : 1)); G.guadagna(q, testa ? 'alla testa' : ''); if (z.d < 40) this.voce(z, z.T.capo ? 'ruggito' : 'morte', testa ? 0.35 : 0.8);
     if (z.tipo === 'gonfio') { eff.esplosione(x, y, w, 3.4, 'acido'); G.suono('scoppioGonfio', x, y, w, 1, rf(0.9, 1.1)); const p = g.p, d = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - w); if (d < 3.6 && F.libera(x, y, w, p.x, p.y + 1, p.z, 1.2)) g.feri(34 * (1 - d / 4), x, w, 'acido'); z.fuori = true; orda.esplosione(x, y, w, 3.2, 130, { spinta: 2 }); }
-    if (z.T.capo) { for (let i = 0; i < 4; i++) this.lascia(['munizioni', 'kit', 'granata', 'rottami'][i], z.x + rf(-1.2, 1.2), z.y, z.z + rf(-1.2, 1.2)); G.avviso('Colosso abbattuto', 'si'); } else if (Math.random() < 0.11) this.lascia(pesca({ munizioni: 5, rottami: 4, granata: 0.8, kit: 0.7 }), z.x, z.y, z.z);
+    if (z.T.capo) { for (let i = 0; i < 4; i++) this.lascia(['munizioni', 'kit', 'granata', 'rottami'][i], z.x + rf(-1.2, 1.2), z.y, z.z + rf(-1.2, 1.2)); G.avviso('Colosso abbattuto', 'si'); } else if (Math.random() < 0.2) this.lascia(pesca({ munizioni: 5, rottami: 4, granata: 0.8, kit: 0.7 }), z.x, z.y, z.z);
   }
   passoCapo(z) { const f = Math.floor(z.fase * 2); if (z.fPrima !== undefined && f !== z.fPrima && z.v0 > 0.3 && z.d < 45) { const { eff } = this.G; this.G.suono('passoGigante', z.x, z.y, z.z, 0.9, rf(0.9, 1.05)); eff.scossa = Math.max(eff.scossa, 0.42 * Math.max(0, 1 - z.d / 26)); eff.fumo(z.x, z.y + 0.05, z.z, 2, { c: [0.24, 0.22, 0.19], d: 0.3, dv: 0.6, a: 0.25, t: 0.9 }); } z.fPrima = f; }
   // acido: parte dalla bocca e cade ad arco
@@ -112,8 +112,8 @@ export class Ondate {
   }
   prende(o) {
     const { G } = this, { lotta } = G, pieno = (t) => { if (this.tPieno <= 0) { this.tPieno = 4; G.avviso(t); } return false; }; let testo = '';
-    if (o.tipo === 'rottami') { const n = Math.round(rf(20, 46) + this.n * 2); G.guadagna(n); testo = `${n} rottami`; } else if (o.tipo === 'kit') { const m = EQUIP.kit.max; if (lotta.kit >= m) return pieno('Porti già il massimo dei kit medici'); lotta.kit++; testo = 'Kit medico'; }
-    else if (o.tipo === 'munizioni') { const l = lotta.tipiUtili().map((t) => ({ t, q: lotta.mun[t] / lotta.maxMun(t) * rf(0.6, 1.4) })).filter((x) => lotta.mun[x.t] < lotta.maxMun(x.t)).sort((a, b) => a.q - b.q); if (!l.length) return pieno('Porti già il massimo delle munizioni'); const { t } = l[0], n = lotta.aggiungiMun(t, Math.max(1, Math.round(MUNIZIONI[t].dose * rf(0.5, 1)))); testo = `${MUNIZIONI[t].nome}: ${n}`; }
+    if (o.tipo === 'rottami') { const n = Math.round(rf(35, 80) + this.n * 3); G.guadagna(n); testo = `${n} rottami`; } else if (o.tipo === 'kit') { const m = EQUIP.kit.max; if (lotta.kit >= m) return pieno('Porti già il massimo dei kit medici'); lotta.kit++; testo = 'Kit medico'; }
+    else if (o.tipo === 'munizioni') { const l = lotta.tipiUtili().map((t) => ({ t, q: lotta.mun[t] / lotta.maxMun(t) * rf(0.6, 1.4) })).filter((x) => lotta.mun[x.t] < lotta.maxMun(x.t)).sort((a, b) => a.q - b.q); if (!l.length) return pieno('Porti già il massimo delle munizioni'); const { t } = l[0], n = lotta.aggiungiMun(t, Math.max(1, Math.round(MUNIZIONI[t].dose * rf(0.7, 1)))); testo = `${MUNIZIONI[t].nome}: ${n}`; }
     else { if (!lotta.aggiungiOrd(o.tipo)) return pieno(`${ORDIGNI[o.tipo].nome}: ne porti già il massimo`); testo = ORDIGNI[o.tipo].nome; } G.suonoQui(o.tipo === 'rottami' ? 'rottami' : 'raccolto', 0.5); G.avviso(testo, 'si'); return true;
   }
 
@@ -127,7 +127,7 @@ export class Ondate {
     if (d < 3) G.offri({ id: 'cassa', testo: 'Apri la cassa', x: c.x, y: c.y + 0.4, z: c.z, raggio: 2.8, tieni: 1.2, suono: 'ripara', fai: () => this.apri() });
   }
   apri() {
-    const { G } = this, { lotta } = G, n = this.n; this.togliCassa(); for (const t of lotta.tipiUtili()) lotta.aggiungiMun(t, MUNIZIONI[t].dose); const r = 150 + n * 25; G.guadagna(r); for (let i = 0; i < 3; i++) lotta.aggiungiOrd(sc(['granata', 'molotov', 'mina', 'carica', 'barricata', 'filo', 'esca'])); if (lotta.kit < EQUIP.kit.max) lotta.kit++; G.suonoQui('compra', 0.8); let t = `Munizioni, ordigni e ${r} rottami`; const l = Object.keys(ARMI).filter((k) => !lotta.haArma(k) && ARMI[k].prezzo <= 500 + 260 * n); if (l.length && Math.random() < 0.4) { const k = sc(l); lotta.prendi(k); t = `Nella cassa c’è un’arma: ${ARMI[k].nome}`; } G.avviso(t, 'si');
+    const { G } = this, { lotta } = G, n = this.n; this.togliCassa(); for (const t of lotta.tipiUtili()) lotta.aggiungiMun(t, MUNIZIONI[t].dose); const r = 260 + n * 40; G.guadagna(r); for (let i = 0; i < 3; i++) lotta.aggiungiOrd(sc(['granata', 'molotov', 'mina', 'carica', 'barricata', 'filo', 'esca'])); if (lotta.kit < EQUIP.kit.max) lotta.kit++; G.suonoQui('compra', 0.8); let t = `Munizioni, ordigni e ${r} rottami`; const l = Object.keys(ARMI).filter((k) => !lotta.haArma(k) && ARMI[k].prezzo <= 500 + 260 * n); if (l.length && Math.random() < 0.4) { const k = sc(l); lotta.prendi(k); t = `Nella cassa c’è un’arma: ${ARMI[k].nome}`; } G.avviso(t, 'si');
   }
   salva() { return { n: this.n }; }
 }
