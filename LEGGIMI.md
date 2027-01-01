@@ -11,7 +11,7 @@ Il gioco è gratuito, non chiede un account e non raccoglie dati. Contiene viole
 ## Cosa serve
 
 - Un computer con mouse e tastiera. Il gioco non è adatto a telefoni e tablet.
-- Un browser aggiornato. La versione 1.4 è provata su Mac con Chrome 159 e con il motore di Safari. La 1.0 è provata anche con Firefox. Edge usa lo stesso motore di Chrome, ma non è provato.
+- Un browser aggiornato. La versione 1.5 è provata su Mac con Chrome 159 e con il motore di Safari. La 1.0 è provata anche con Firefox. Edge usa lo stesso motore di Chrome, ma non è provato.
 - Circa 38 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
 
 Se il gioco va a scatti, apri le opzioni e scegli la qualità «Bassa». Il gioco abbassa da solo la risoluzione quando la scheda video non tiene il passo.
