@@ -51,7 +51,7 @@ export function creaNavigazione(M) {
 
   // Il posto più vicino da cui si raggiunge la cella `da`: una partita salvata può ripartire dove ora c'è un oggetto. I tetti dei palazzi chiusi vanno bene anche se ci si arriva solo saltando. Restituisce null se attorno non c'è una cella adatta.
   function ripresa(x, y, z, da, r = 4) {
-    tutto(da); const k = nodoIn(x, y, z); if (k >= 0 && !blocco[k] && (dist[k] < INF || pieno[k % N2] === Math.floor(k / N2))) return [x, y, z]; let b = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const q = nodoIn(x + i, y, z + j); if (q >= 0 && !blocco[q] && dist[q] < INF) { const d = i * i + j * j + Math.abs(quota[q] - y) * 4; if (d < bd) { bd = d; b = [Math.floor(x + i) + 0.5, quota[q], Math.floor(z + j) + 0.5]; } } } return b;
+    tutto(da); const k = nodoIn(x, y, z); if (k >= 0 && !blocco[k] && (dist[k] < INF || (k >= N2 && pieno[k % N2] === Math.floor(k / N2)))) return [x, y, z]; let b = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const q = nodoIn(x + i, y, z + j); if (q >= 0 && !blocco[q] && dist[q] < INF) { const d = i * i + j * j + Math.abs(quota[q] - y) * 4; if (d < bd) { bd = d; b = [Math.floor(x + i) + 0.5, quota[q], Math.floor(z + j) + 0.5]; } } } return b;
   }
 
   // code a secchi: i costi sono interi piccoli

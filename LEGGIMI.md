@@ -156,6 +156,10 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 
 ## Versioni
 
+### 1.5.1 (01/01/2027)
+
+- **Partite salvate**: chi riprende una partita della 1.4 nel punto in cui ora ci sono macerie non cade più sotto il terreno.
+
 ### 1.5 (01/01/2027)
 
 - **Scale**: le rampe sono larghe 3 metri, prima erano 2. I pianerottoli sono profondi 2 metri, prima era 1. Lungo i muri c'è il corrimano.
