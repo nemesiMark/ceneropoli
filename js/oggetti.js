@@ -56,8 +56,8 @@ export const matOggProf = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3
 
 const CELLA = 16, NC = Math.ceil(S / CELLA), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3();
 export class Oggetti {
-  constructor(M, dati) { // dati: elenco di { bin, info, vei, trama }: oggetti di Poly Haven, mobili (formato corto di strumenti/mobili.mjs), veicoli, ordigni e difese fatti in Blender (vei), piante e oggetti all'aperto (strumenti/esterni.mjs). A nomi uguali vince l'ultima raccolta
-    this.M = M; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scVicino = new THREE.Scene(); this.tipi = new Map(); this.celle = Array.from({ length: NC * NC }, () => []); this.interni = Array.from({ length: NC * NC }, () => []); this.R = caso(8); this.matP = matOggetti(false); this.matT = matOggetti(true); this.matV = matOggetti(false, true); this.matN = matNatura(); this.profN = matNatProf(false); this.profC = matNatProf(true); this.vers = 0; this.ult = new THREE.Vector3(1e9, 0, 0); this.dirU = new THREE.Vector3(); this.fovU = 0; this.fuoU = null; this.nVis = 0;
+  constructor(M, dati, orizzonte) { // dati: elenco di { bin, info, vei, trama }: oggetti di Poly Haven, mobili (formato corto di strumenti/mobili.mjs), veicoli, ordigni e difese fatti in Blender (vei), piante e oggetti all'aperto (strumenti/esterni.mjs). A nomi uguali vince l'ultima raccolta
+    this.M = M; this.orizzonte = orizzonte; this.gruppo = new THREE.Group(); this.scOmbra = new THREE.Scene(); this.scVicino = new THREE.Scene(); this.tipi = new Map(); this.celle = Array.from({ length: NC * NC }, () => []); this.interni = Array.from({ length: NC * NC }, () => []); this.R = caso(8); this.matP = matOggetti(false); this.matT = matOggetti(true); this.matV = matOggetti(false, true); this.matN = matNatura(); this.profN = matNatProf(false); this.profC = matNatProf(true); this.vers = 0; this.ult = new THREE.Vector3(1e9, 0, 0); this.dirU = new THREE.Vector3(); this.fovU = 0; this.fuoU = null; this.nVis = 0;
     for (const { bin, info, vei, trama } of dati) if (info.prima !== undefined) this.caricaNatura(bin, info); else this.carica(bin, info, vei, trama);
     for (const o of M.oggetti) this.aggiungi(o, true); this.statiche();
   }
@@ -96,15 +96,15 @@ export class Oggetti {
   }
   // q: quanto lontano si vedono gli oggetti piccoli; fuoco: con l'ottica del fucile, il punto attorno a cui servono le ombre vicine
   aggiorna(cam, q = 1, fuoco = null) {
-    const p = cam.position, vi = vicinanza(cam), mg = 0.16 * Math.max(vi, 0.3); cam.getWorldDirection(V); if (p.distanceToSquared(this.ult) < (vi < 1 ? 0.06 : 1) && V.dot(this.dirU) > Math.cos(mg * 0.54) && this.vu === this.vers && this.fuoU === fuoco && cam.fov > this.fovU * 0.75 && cam.fov < Math.min(this.fovU + 6, this.fovU * 1.3)) return;
-    this.ult.copy(p); this.dirU.copy(V); this.vu = this.vers; this.fovU = cam.fov; this.fuoU = fuoco; const dir = this.dirU, C = fuoco || p, rO = fuoco ? 38 : 24, viD = Math.max(vi, 0.25), qN = q > 1 ? 1 + (q - 1) * 0.4 : q; // le piante sono tante: in qualità alta le loro distanze crescono di meno
+    const p = cam.position, vi = vicinanza(cam), mg = 0.16 * Math.max(vi, 0.3); cam.getWorldDirection(V); if (p.distanceToSquared(this.ult) < (vi < 1 ? 0.06 : 1) && V.dot(this.dirU) > Math.cos(mg * 0.54) && this.vu === this.vers && this.apU === this.orizzonte.aperti && this.fuoU === fuoco && cam.fov > this.fovU * 0.75 && cam.fov < Math.min(this.fovU + 6, this.fovU * 1.3)) return;
+    this.ult.copy(p); this.dirU.copy(V); this.vu = this.vers; this.apU = this.orizzonte.aperti; this.fovU = cam.fov; this.fuoU = fuoco; const dir = this.dirU, O = this.orizzonte.da(p), C = fuoco || p, rO = fuoco ? 38 : 24, viD = Math.max(vi, 0.25), qN = q > 1 ? 1 + (q - 1) * 0.4 : q; // le piante sono tante: in qualità alta le loro distanze crescono di meno
     for (const t of this.tipi.values()) { for (const v of t.vis) v.length = 0; if (t.T) for (const v of t.T) v.length = 0; t.om = []; } const semi = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + mg)), seno = Math.sqrt(1 - semi * semi); this.nVis = 0;
     const qui = this.M.edDi[Math.floor(p.z) * S + Math.floor(p.x)] || 0, piano = Math.floor((p.y + 0.4) / H); // palazzo e piano di chi guarda: gli altri piani dello stesso palazzo si vedono solo dalle scale e dai buchi
     for (const elenco of [this.celle, this.interni]) for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
       const l = elenco[cz * NC + cx]; if (!l.length) continue; const mx = (cx + 0.5) * CELLA - p.x, mz = (cz + 0.5) * CELLA - p.z, dc = Math.hypot(mx, mz); if (elenco === this.interni ? dc * viD > 48 : dc * vi > 330) continue; const vic = Math.hypot(mx + p.x - C.x, mz + p.z - C.z) < rO + 12; if (!vic) { const a = mx * dir.x + mz * dir.z; if (a < -20) continue; }
       for (const i of l) {
         const dx = i.x - p.x, dy = i.y - p.y, dz = i.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), dv = d * vi; if (i.dentro && (d * viD > 36 || Math.abs(dy) > 7.5 || (i.ed === qui && i.f !== piano && d > 11))) continue; if (i.t.nat) { this.natura(i, p, C, d, dx * dir.x + dy * dir.y + dz * dir.z, semi, seno, vi, qN, rO); continue; } if (dv > i.r * 170 * q) continue;
-        if (i.r > 0.2 && !i.t.taglio && (fuoco ? Math.hypot(i.x - C.x, i.y - C.y, i.z - C.z) : d) < rO) i.t.om.push(i); if (d > 3 + i.r) { const a = dx * dir.x + dy * dir.y + dz * dir.z, b = Math.sqrt(Math.max(0, d * d - a * a)); if (b * semi - a * seno > i.r) continue; }
+        if (i.r > 0.2 && !i.t.taglio && (fuoco ? Math.hypot(i.x - C.x, i.y - C.y, i.z - C.z) : d) < rO) i.t.om.push(i); if (d > 3 + i.r) { const a = dx * dir.x + dy * dir.y + dz * dir.z, b = Math.sqrt(Math.max(0, d * d - a * a)); if (b * semi - a * seno > i.r) continue; } if (O.coperto(i.x, i.z, i.r, i.y + i.r)) continue;
         const L = i.t.lod.length; i.t.vis[L < 2 || dv < i.r * 15 * q + 3 ? 0 : L < 3 || dv < i.r * 40 ? 1 : 2].push(i); this.nVis++;
       }
     }
@@ -113,7 +113,7 @@ export class Oggetti {
   // piante e oggetti all'aperto: ogni modello ha le sue distanze; attorno a ogni distanza si disegnano due livelli insieme e lo shader passa dall'uno all'altro
   natura(i, p, C, d, a, semi, seno, vi, q, rO) {
     const t = i.t, o = i.d, e = (i.e = Math.hypot(o[0] - p.x, o[1] - p.y, o[2] - p.z) * vi), lon = t.lon * Math.sqrt(q), mg = 1.3 * vi; if (e > lon + mg) return; if (t.omV >= 0 && Math.hypot(i.x - C.x, i.y - C.y, i.z - C.z) < rO + Math.min(8, i.r)) t.om.push(i);
-    if (d > 3 + i.r && Math.sqrt(Math.max(0, d * d - a * a)) * semi - a * seno > i.r) return; this.nVis++; const n = t.sog.length; let l = 0; while (l < n && e > t.sog[l] * q) l++; const metti = (k, T) => { t.vis[k].push(i); t.T[k].push(T); };
+    if (d > 3 + i.r && Math.sqrt(Math.max(0, d * d - a * a)) * semi - a * seno > i.r) return; if (this.orizzonte.coperto(i.x, i.z, i.r, i.y + i.r)) return; this.nVis++; const n = t.sog.length; let l = 0; while (l < n && e > t.sog[l] * q) l++; const metti = (k, T) => { t.vis[k].push(i); t.T[k].push(T); };
     if (l < n && e > t.sog[l] * q * 0.88 - mg) { metti(l, t.sog[l] * q); metti(l + 1, -t.sog[l] * q); } else if (l > 0 && e < t.sog[l - 1] * q + mg) { metti(l - 1, t.sog[l - 1] * q); metti(l, -t.sog[l - 1] * q); } else metti(l, e > lon * 0.88 - mg ? lon : 0);
   }
   // T: solo per le piante. Si disegnano dopo il terreno e dalla più vicina alla più lontana: così la scheda grafica salta le foglie nascoste da altre foglie

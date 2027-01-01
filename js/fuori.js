@@ -5,10 +5,11 @@ import { S, H, N2, B, caso } from './mappa.js';
 import { ST } from './strati.js';
 import { MIS } from './misure.js';
 import { vedetta } from './vedette.js';
+import { lato } from './lati.js';
 
 const PI = Math.PI, LATI = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // i lati di un isolato o di un palazzo: nord, sud, ovest, est
 const GUIDA = [-PI / 2, PI / 2, 0, PI]; // dove guarda un cartello, lato per lato, perché lo legga chi guida nella corsia vicina
-const COLONNE = { singole: [3, 1], doppie: [3, 2], triple: [4, 3], alte: [4, 2] }; // passo e larghezza delle finestre nei palazzi chiusi
+const KL = [2, 0, 3, 1]; // gli stessi lati con i numeri di js/lati.js
 const FERRO = { suono: 'metallo' }, PIETRA = { suono: 'pietra' }, BASSO = { suono: 'stoffa', alto: 0.34 }, PALO = { suono: 'metallo', stretto: 0.3, m: 0.08 }; // «alto» sotto 0,35: si scavalca
 const BUTTATI = ['divano', 'poltrona', 'frigo', 'lavatrice', 'televisore', 'materasso', 'sedia', 'tavolo', 'comodino', 'sediaUfficio', 'cassettiera', 'scaffaleRuggine', 'water', 'sediaPlastica', 'culla', 'termosifone'];
 const DETRITI = ['cementoB', 'cementoC', 'cementoC', 'mattoni', 'calcinacci', 'calcinacci'], CARTE = ['fogli', 'fogli', 'bottiglia', 'scatola', 'barattolo'];
@@ -37,7 +38,7 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
   const { pun, C } = M.fn, { pav, blocco, hT, edDi, pieno, stanzaDi, mx, mz, isolati } = M, R = caso(4177), G4 = S * 4;
   const rf = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rf(a, b + 1)), pr = (p) => R() < p, sc = (l) => l[Math.floor(R() * l.length)], giro = () => rf(0, 6.283);
   const mescola = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const chiusi = M.edifici.filter((e) => e && !e.aperto), balconi = (e) => e.n < 10 && (e.q === 'RES' || e.q === 'COM') && ['singole', 'doppie', 'triple'].includes(e.stile[2]) && e.id % 2;
+  const chiusi = M.edifici.filter((e) => e && !e.aperto);
 
   // ------------------------------------------------ posto a terra
   const prima = blocco.slice(0, N2), preso = new Uint8Array(G4 * G4); // celle occupate prima di qui; quarti di metro occupati da qui, anche da ciò che si attraversa
@@ -162,14 +163,20 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
     }
   }
 
+  // ------------------------------------------------ che cosa c'è già sulle facciate (js/facciate.js) e sui tetti
+  const facciata = (e, l, a, m, f0, f1 = f0) => { const t = l === 1 || l === 2 ? a : lungo(e, l) - a; let q = 0; for (let f = f0; f <= f1; f++) q |= M.occupa(e, KL[l], t - m, t + m, f); return q; }; // m metri per parte attorno ad a: 1 muro, 2 finestra o porta, 4 squarcio, 8 balcone o portone, 16 niente
+  const nudo = (e, l, a, m, f0, f1 = f0) => a >= m && a + m <= lungo(e, l) && facciata(e, l, a, m, f0, f1) === 1;
+  const sgombra = (e, x, z, g) => !e.tetto.some((t) => t[4] === e.n * H && x > t[0] - g && x < t[2] + g && z > t[1] - g && z < t[3] + g) && !e.crateri.some((t) => x > t[0] - g && x < t[2] + g && z > t[1] - g && z < t[3] + g);
+  const cima = (e, l, a, m, d) => { if (facciata(e, l, a, m, e.n - 1) & 20) return false; for (const s of [-m, 0, m]) { const [x, z] = sul(e, l, a + s, d); if (!sgombra(e, x, z, 0.8)) return false; } return true; }; // posto sul tetto vicino al bordo del lato l
+
   // ------------------------------------------------ cantieri: ponteggi sulle facciate, con le macchine lasciate sotto
   const isolato = (e) => isolati.find((b) => e.x0 >= b.x0 && e.x1 <= b.x1 && e.z0 >= b.z0 && e.z1 <= b.z1), inStrada = (e, l) => { const b = isolato(e); return !!b && [e.z0 === b.z0, e.z1 === b.z1, e.x0 === b.x0, e.x1 === b.x1][l]; };
   const principale = (e) => { const p = pun(e, 1, e.P), q = pun(e, 1, e.P + 1), nx = Math.round(q[0] - p[0]), nz = Math.round(q[1] - p[1]); return LATI.findIndex((d) => d[0] === nx && d[1] === nz); };
   const sgombro = (e, l, a, mezza, d = 1.6) => { for (let t = -mezza; t <= mezza + 0.01; t += Math.max(0.5, mezza / 4)) for (const k of [0.6, d]) { const c = cella(e, l, a + t, k); if (edDi[c] || pieno[c]) return false; } return true; }; // niente altri palazzi davanti a quel pezzo di facciata
   function cantieri() {
     let n = 0; for (const e of mescola(chiusi)) {
-      if (n >= 9) break; if (e.n < 3 || e.n > 11 || balconi(e)) continue; const l = [0, 1, 2, 3].find((k) => inStrada(e, k) && lungo(e, k) >= 13 && !(e.negozi && k === principale(e))); if (l === undefined) continue;
-      const L = lungo(e, l), m = Math.min(Math.floor((L - 3) / 2), ri(4, 8)), a0 = rf(1.5, L - 1.5 - m * 2), [cx, cz, r] = sul(e, l, a0 + m, 0.75); if (!vuoto(cx, cz, r, m, 0.42, 0.02) || segna(cx, cz, r, m, 0.42)) continue; n++; siti.push([e, l, a0 + m * 2]); segna(cx, cz, r, m, 0.5, true);
+      if (n >= 9) break; if (e.n < 3 || e.n > 11) continue; const l = [0, 1, 2, 3].find((k) => inStrada(e, k) && lungo(e, k) >= 13 && !(e.negozi && k === principale(e))); if (l === undefined) continue;
+      const L = lungo(e, l); let p = null; for (let g = 0; g < 12 && !p; g++) { const m = Math.min(Math.floor((L - 3) / 2), ri(g < 6 ? 4 : 3, 8 - (g >> 1))), a0 = rf(1.5, L - 1.5 - m * 2), [cx, cz, r] = sul(e, l, a0 + m, 0.75); if (!(facciata(e, l, a0 + m, m + 0.2, 0, Math.min(e.n, 4) - 1) & 28) && vuoto(cx, cz, r, m, 0.42, 0.02) && !segna(cx, cz, r, m, 0.42)) p = [m, a0, cx, cz, r]; } if (!p) continue; const [m, a0, cx, cz, r] = p; n++; siti.push([e, l, a0 + m * 2]); segna(cx, cz, r, m, 0.5, true);
       const alti = Math.min(Math.ceil((e.n * H - 1) / 2), ri(3, 6)); for (let i = 0; i < m; i++) for (let k = 0; k < alti; k++) { if (k > 1 && pr(k === alti - 1 ? 0.35 : 0.06)) continue; const [x, z] = sul(e, l, a0 + 1 + i * 2, 0.75); ogg('ponteggio', x, k * 2, z, r, k ? { libero: true } : FERRO); }
       const f = a0 + m * 2; for (const [t, a, g] of [['betoniera', a0 - 1.2, 0.4], ['sacchi', f + 1.1, 0], ['bancaleCarico', f + 2.7, 0.1], ['mattoni', a0 - 2.8, 0]]) alMuro(t, e, l, a, { ...PIETRA, gira: g, anche: true }); for (let a = a0 + 1; a < f; a += 2.12) if (pr(0.7)) alBordo('transenna', e, l, a, FERRO); for (const a of [a0 - 0.6, f + 0.6]) { const [x, z] = sul(e, l, a, 2.2); posa('cono', x, z, giro(), LIBERO); } cartello('cartelloPericolo', e, l, f + 2);
       const [x, z] = sul(e, l, a0 + m, 1.8); sparge(['calcinacci', 'secchio', 'mattoni', 'cementoC', 'calcinacci'], x, z, 3, 7);
@@ -177,7 +184,7 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
   }
   function antincendio() { // scale di ferro sulle facciate dei palazzi chiusi: un pianerottolo per piano
     let n = 0; for (const e of mescola(chiusi)) {
-      if (n >= 28) break; if (e.n < 3 || e.n > 11 || balconi(e)) continue; const pos = mescola([0, 1, 2, 3]).map((l) => [l, rf(3, lungo(e, l) - 3)]).find(([l, a]) => !(e.negozi && l === principale(e)) && sgombro(e, l, a, 2.1) && !segna(...sul(e, l, a, 0.8), 2, 0.5)); if (!pos) continue; n++; const [l, a] = pos, [x, z, r] = sul(e, l, a, 0.15);
+      if (n >= 28) break; if (e.n < 3 || e.n > 11) continue; const pos = mescola([0, 1, 2, 3, 0, 1, 2, 3]).map((l) => [l, rf(3, lungo(e, l) - 3)]).find(([l, a]) => !(e.negozi && l === principale(e)) && !(facciata(e, l, a, 2.1, 0, e.n - 1) & 28) && sgombro(e, l, a, 2.1) && !segna(...sul(e, l, a, 0.8), 2, 0.5)); if (!pos) continue; n++; const [l, a] = pos, [x, z, r] = sul(e, l, a, 0.15);
       for (let f = 1; f < e.n; f++) ogg(f === e.n - 1 ? 'scalaPiano' : 'scalaAntincendio', x, f * H, z, r, { libero: true }); const c = Math.cos(r), s = Math.sin(r), px = x - 1.45 * c + 1.05 * s, pz = z + 1.45 * s + 1.05 * c; ogg('scalaPioli', px, quota(px, pz) + 0.25, pz, r, { libero: true, s: 0.6 }); segna(px, pz, r, 0.3, 0.2, true);
     }
   }
@@ -324,17 +331,18 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
       for (let i = ri(8, 14) + (grande ? 5 : 0); i--;) { const l = ri(0, 3), [x, z] = sul(e, l, rf(0.7, lungo(e, l) - 0.7), -(pr(0.65) ? rf(0.55, 1) : rf(1, 7))), k = Math.floor(z) * S + Math.floor(x); if (!blocco[base + k]) mette(sc(['mattoni', 'calcinacci', 'calcinacci', 'cementoC', 'cementoC', 'fogli', 'fogli', 'bottiglia', 'scatola', 'sacco', 'barattolo', 'vetri', 'secchio', 'gomma']), x, z, giro(), 0, 0, 0, { s: rf(0.8, 1.05) }); } // quello che il vento spinge contro il parapetto
       for (let i = ri(8, 18); i--;) { const l = ri(0, 3), [x, z] = sul(e, l, rf(0.4, lungo(e, l) - 0.4), -rf(0.28, 0.5)), k = Math.floor(z) * S + Math.floor(x); if (pav[base + k] && !stanzaDi[base + k]) M.erba.push([x, y, z, giro(), rf(0.7, 1.5), ri(0, 2)]); }
     }
-    for (const e of chiusi) if (e.n < 12) { const y = e.n * H, L = { libero: true }; for (let i = ri(1, 4); i--;) { const l = ri(0, 3), [x, z, r] = sul(e, l, rf(1, lungo(e, l) - 1), -rf(0.75, 1)); ogg(sc(['antenna', 'antenna', 'comignolo', 'comignolo', 'sfiati']), x, y, z, r + ri(0, 1) * PI, L); } // sugli altri tetti soprattutto il bordo, che si vede dalla strada
-      if (pr(0.5) && e.x1 - e.x0 > 11 && e.z1 - e.z0 > 11) { const l = ri(0, 3), a = rf(4.5, lungo(e, l) - 4.5), [x, z, r] = sul(e, l, a, -2.3), [x1, z1] = sul(e, l, a + (l % 3 ? -1.2 : 1.2), -2.3), t = sc(['unitaTetto', 'unitaTetto', 'serbatoioAcqua', 'pannelliSolari']); ogg(t, x, y, z, t === 'pannelliSolari' ? 0 : r, L); if (t === 'unitaTetto') { const c = Math.cos(r), s = Math.sin(r); ogg('condottoTetto', x + 1.14 * c, y, z - 1.14 * s, r, L); } else if (t === 'serbatoioAcqua') ogg(t, x1, y, z1, r + 0.4, L); } }
-    let n = 0; for (const e of mescola(chiusi)) { if (n >= 9) break; if (e.n < 3 || e.n > 8) continue; const l = [0, 1, 2, 3].filter((k) => inStrada(e, k) && lungo(e, k) > 11)[0]; if (l === undefined) continue; const [x, z, r] = sul(e, l, rf(4.5, lungo(e, l) - 4.5), -1.5); ogg('cartellone', x, e.n * H, z, r + rf(-0.04, 0.04), { libero: true }); n++; } // cartelloni pubblicitari
+    for (const e of chiusi) if (e.n < 12) { const y = e.n * H, L = { libero: true }; for (let i = ri(1, 4); i--;) { const l = ri(0, 3), a = rf(1, lungo(e, l) - 1), [x, z, r] = sul(e, l, a, -rf(0.75, 1)); if (cima(e, l, a, 0.6, -0.9)) ogg(sc(['antenna', 'antenna', 'comignolo', 'comignolo', 'sfiati']), x, y, z, r + ri(0, 1) * PI, L); } // sugli altri tetti soprattutto il bordo, che si vede dalla strada
+      if (pr(0.5) && e.x1 - e.x0 > 11 && e.z1 - e.z0 > 11) { const l = ri(0, 3), a = rf(4.5, lungo(e, l) - 4.5), [x, z, r] = sul(e, l, a, -2.3), [x1, z1] = sul(e, l, a + (l % 3 ? -1.2 : 1.2), -2.3), t = sc(['unitaTetto', 'unitaTetto', 'serbatoioAcqua', 'pannelliSolari']); if (!cima(e, l, a, 2, -2.3)) continue; ogg(t, x, y, z, t === 'pannelliSolari' ? 0 : r, L); if (t === 'unitaTetto') { const c = Math.cos(r), s = Math.sin(r); ogg('condottoTetto', x + 1.14 * c, y, z - 1.14 * s, r, L); } else if (t === 'serbatoioAcqua') ogg(t, x1, y, z1, r + 0.4, L); } }
+    let n = 0; for (const e of mescola(chiusi)) { if (n >= 9) break; if (e.n < 3 || e.n > 8) continue; const l = [0, 1, 2, 3].filter((k) => inStrada(e, k) && lungo(e, k) > 11)[0]; if (l === undefined) continue; const a = rf(4.5, lungo(e, l) - 4.5), [x, z, r] = sul(e, l, a, -1.5); if (!cima(e, l, a, 3.2, -1.5)) continue; ogg('cartellone', x, e.n * H, z, r + rf(-0.04, 0.04), { libero: true }); n++; } // cartelloni pubblicitari
   }
 
   // ------------------------------------------------ facciate
   const muro = (e, u, d = 0.15) => { const p = pun(e, u, e.P), q = pun(e, u, e.P + 1), nx = q[0] - p[0], nz = q[1] - p[1]; return [p[0] + nx * d, p[1] + nz * d, Math.atan2(nx, nz)]; };
-  const bordo = (e, f, u) => { const [x, z] = pun(e, u + 0.5, e.P); return e.ruota ? mx[f * N2 + Math.floor(z) * S + Math.round(x)] : mz[f * N2 + Math.round(z) * S + Math.floor(x)]; };
+  const libero = (e, u, f) => { const l = lato(e, KL[principale(e)]), t = l.metri(...pun(e, u + 0.5, e.P)); return M.muroLibero(e, l.k, t - 0.5, t + 0.5, f); }; // un metro di muro senza niente
   function negozi() { // tende parasole, croci, e la merce rimasta fuori
     for (const s of M.scritte) {
-      if (!s.insegna || s.y > 4) continue; const e = M.edifici[s.e]; if (pr(0.5)) for (const k of s.w > 4 ? [-1.25, 1.25] : [0]) { const [x, z, r] = muro(e, s.u + k); ogg((s.e + Math.round(s.u)) & 1 ? 'tendone2' : 'tendone', x, 2.02, z, r, { libero: true, s: 0.86 }); } // le due tende di un negozio hanno lo stesso colore if (s.testo === 'FARMACIA') { const [x, z, r] = muro(e, s.u + s.w / 2 + 0.35); ogg('croceFarmacia', x, 3.5, z, r, { libero: true }); }
+      if (!s.insegna || s.y > 4) continue; const e = M.edifici[s.e]; if (pr(0.5)) for (const k of s.w > 4 ? [-1.25, 1.25] : [0]) { const [x, z, r] = muro(e, s.u + k); ogg((s.e + Math.round(s.u)) & 1 ? 'tendone2' : 'tendone', x, 2.02, z, r, { libero: true, s: 0.86 }); } // le due tende di un negozio hanno lo stesso colore
+      if (s.testo === 'FARMACIA') { const [x, z, r] = muro(e, s.u + s.w / 2 + 0.35); ogg('croceFarmacia', x, 3.5, z, r, { libero: true }); }
       for (const [t, du, d, g, come] of MERCE[s.testo] || []) if (pr(0.75)) { const [x, z, r] = muro(e, s.u + du, d); if (come === 'giu') aTerra(t, x, z, r + g); else posa(t, x, z, r + g, { m: 0.02, libero: MIS[t][1] < 0.7 || come === 'su' }); } if (pr(0.45)) { const [x, z] = muro(e, s.u + rf(-1.5, 1.5), 0.85); posa('vetri', x, z, giro(), LIBERO); }
     }
   }
@@ -342,15 +350,19 @@ export function creaFuori(M, { ogg, urto, quota, strada, dentro, fuoco, veicolo,
     for (const e of M.vis) { // citofono accanto al portone, telecamere, condizionatori tra le finestre
       const l = principale(e), [nx, nz] = LATI[l], [ix, iz] = e.ingresso; if (e.uso === 'appartamenti' || e.uso === 'uffici') for (const s of [1.35, -1.35, 1.8, -1.8]) { const x = ix - nx * 1.35 + (nz ? s : 0), z = iz - nz * 1.35 + (nx ? s : 0), w = nx ? mx[Math.floor(z) * S + Math.round(x - nx * 0.15)] : mz[Math.round(z - nz * 0.15) * S + Math.floor(x)]; if (w !== B.MURO) continue; ogg('citofono', x, 1.35, z, Math.atan2(nx, nz), { libero: true }); break; }
       if (e.uso !== 'appartamenti') for (const u of [1.2, e.L - 1.2]) if (pr(0.6)) { const [x, z, r] = muro(e, u); ogg('telecamera', x, 3.02, z, r + rf(-0.5, 0.5), { libero: true }); }
-      for (let f = 1; f < e.n; f++) for (let u = 1; u < e.L - 1; u++) if (bordo(e, f, u) === B.MURO && pr(0.055)) { const [x, z, r] = muro(e, u + 0.5, 0.35); ogg('condizionatore', x, f * H + rf(1.4, 2), z, r, { libero: true }); }
+      for (let f = 1; f < e.n; f++) for (let u = 1; u < e.L - 1; u += 0.5) if (libero(e, u, f) && pr(0.06)) { const [x, z, r] = muro(e, u + 0.5, 0.35); ogg('condizionatore', x, f * H + rf(1.4, 2), z, r, { libero: true }); }
     }
     for (const e of chiusi) {
-      if (e.n > 11) continue; const col = COLONNE[e.stile[2]];
+      if (e.n > 11) continue;
       for (let l = 0; l < 4; l++) {
-        const L = lungo(e, l), libero = (a, h) => { const k = cella(e, l, a, 0.6); return !pieno[k] && !edDi[k]; };
-        if (col) for (let u = 1 + col[1]; u < L - 1; u += col[0]) for (let f = 1; f < e.n; f++) { if (!pr(0.04)) continue; const a = u + (col[0] - col[1]) / 2; if (!libero(a)) continue; if (pr(0.25)) { const [x, z, r] = sul(e, l, a, 0.15); ogg('parabola', x, f * H + 1.6, z, r + rf(-0.2, 0.2), { libero: true }); } else { const [x, z, r] = sul(e, l, a, 0.35); ogg('condizionatore', x, f * H + rf(1.4, 1.9), z, r, { libero: true }); } }
-        if (pr(0.28) && !e.negozi) { const a0 = rf(2, L - 2); for (let i = 0, n = ri(1, 3); i < n; i++) { const a = a0 + i * 2.05; if (a > L - 1.2 || !libero(a)) break; for (let k = 0, m = Math.min(ri(1, 3), e.n); k < m; k++) { const [x, z, r] = sul(e, l, a + rf(-0.15, 0.15), 0.15); ogg('rampicante', x, k * 2.7 - 0.05, z, r, { libero: true, s: rf(0.96, 1.12) }); } } } // rampicanti dal marciapiede in su
+        const L = lungo(e, l), aperto = (a) => { const k = cella(e, l, a, 0.6); return !pieno[k] && !edDi[k]; };
+        for (let f = 1; f < e.n; f++) for (let a = 0.5; a <= L - 0.5; a += 0.5) { if (!nudo(e, l, a, 0.5, f) || !pr(0.03) || !aperto(a)) continue; if (pr(0.25)) { const [x, z, r] = sul(e, l, a, 0.15); ogg('parabola', x, f * H + 1.6, z, r + rf(-0.2, 0.2), { libero: true }); } else { const [x, z, r] = sul(e, l, a, 0.35); ogg('condizionatore', x, f * H + rf(1.4, 1.9), z, r, { libero: true }); } }
       }
+    }
+    // edera dal marciapiede in su, dove il piano terra è muro nudo. Sui palazzi chiusi copre anche qualche finestra; mai balconi, portoni e squarci
+    for (const e of M.edifici) for (let l = 0; e && e.n < 12 && l < 4; l++) {
+      if (!pr(e.aperto ? 0.3 : 0.42)) continue; const L = lungo(e, l), ok = (a) => { const k = cella(e, l, a, 0.6); return nudo(e, l, a, 1, 0) && !pieno[k] && !edDi[k]; }, posti = []; for (let a = 1; a <= L - 1; a += 0.5) if (ok(a)) posti.push(a);
+      if (!posti.length) continue; const a0 = sc(posti), d = pr(0.5) ? 2 : -2; for (let i = 0, n = ri(1, 3), h = ri(2, 4); i < n && h > 0 && ok(a0 + i * d); i++, h -= ri(0, 2)) for (let k = 0; k < h; k++) { const f0 = Math.floor((k * 2.7 + 0.3) / H), f1 = Math.floor((k * 2.7 + 2.5) / H); if (f1 >= e.n || facciata(e, l, a0 + i * d, 1, f0, f1) & (e.aperto ? 30 : 28)) break; const [x, z, r] = sul(e, l, a0 + i * d + rf(-0.12, 0.12), 0.15); ogg('rampicante', x, k * 2.7 - 0.05, z, r, { libero: true, s: rf(0.96, 1.12) }); }
     }
   }
 

@@ -2,10 +2,14 @@
 // Non usa Three.js: si può provare anche da riga di comando (strumenti/prova-mappa.mjs).
 import { ST } from './strati.js';
 export const S = 480, LIV = 13, H = 3.3, N2 = S * S;
+export const inStrada = (h) => (h > 0.3 ? h : h * 1.4 - 0.12); // altezza del terreno nelle celle di strada: 12 cm più in basso del marciapiede. Sotto un cumulo il gradino sparisce
 // tipi di bordo tra due celle
-export const B = { VUOTO: 0, MURO: 1, PORTA: 2, FINESTRA: 3, ARCO: 4, VETRINA: 5, ROTTO: 6, RINGHIERA: 7, ASSI: 8, PARAPETTO: 9, RETE: 10, SPINA: 11, SARACINESCA: 12, ANTA: 13 }; // ANTA = porta aperta a 90° dentro una stanza
-export const PASSA = [1, 0, 1, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]; // 1 = si passa a piedi, 2 = si scavalca
-export function caso(seme) { let a = seme >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export const B = { VUOTO: 0, MURO: 1, PORTA: 2, FINESTRA: 3, ARCO: 4, VETRINA: 5, ROTTO: 6, RINGHIERA: 7, ASSI: 8, PARAPETTO: 9, RETE: 10, SPINA: 11, SARACINESCA: 12, ANTA: 13, RAMPA: 14 }; // ANTA = porta aperta a 90° dentro una stanza; RAMPA = ringhiera tra le due rampe di una scala
+export const PASSA = [1, 0, 1, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]; // 1 = si passa a piedi, 2 = si scavalca
+export function caso(seme) { // salta(k) porta il generatore avanti di k chiamate
+  let a = seme >>> 0; const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.salta = (k) => { a = (a + Math.imul(k, 0x6D2B79F5)) >>> 0; }; return r;
+}
 const hash = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function rum(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; }
 
@@ -13,14 +17,20 @@ const LX = [62, 56, 70, 66, 58, 60], VX = [14, 14, 24, 14, 14, 14, 14], LZ = [58
 const QUART = ['IND IND RES RES RES MIL', 'IND IND COM COM RES RES', 'RES COM CEN CEN COM RES', 'RES COM PIA CEN CEN OSP', 'SCU COM CEN CEN COM OSP', 'RES RES PAR COM IND IND'].map((r) => r.split(' '));
 export const NOMI_ZONE = { IND: 'Zona industriale', RES: 'Case popolari', COM: 'Vie dei negozi', CEN: 'Centro', PIA: 'Piazza dell’Evacuazione', OSP: 'Ospedale', SCU: 'Scuola', PAR: 'Parco', MIL: 'Campo militare' };
 
+// Scale dei palazzi visitabili: vano largo SC, profondo 6; pianerottolo profondo 2 e due rampe larghe 3.
+export const SC = 6;
+// Ogni palazzo visitabile ha un generatore suo. Il generatore comune salta queste chiamate: così strade, veicoli e palazzi restano dove erano.
+const CHIAMATE = [262, 209, 170, 203, 473, 778, 705, 603, 217, 214, 250, 273, 223, 836, 492, 276, 461, 601, 699, 391, 674, 453, 771, 565, 680, 454, 286, 827, 472, 365, 377, 557, 585, 380, 688, 658, 1245, 565, 609, 338, 580, 723, 595, 1007, 495, 328, 890, 679, 353, 584, 350, 183, 321, 232];
+
 export function creaMappa(seme = 2041) {
-  const R = caso(seme), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), rf = (a, b) => a + R() * (b - a), sc = (l) => l[Math.floor(R() * l.length)], pr = (p) => R() < p;
+  const comune = caso(seme); let G = comune, quanti = 0; const R = () => G(), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), rf = (a, b) => a + R() * (b - a), sc = (l) => l[Math.floor(R() * l.length)], pr = (p) => R() < p;
   const M = {
     pav: new Uint8Array(N2 * LIV), mx: new Uint8Array(N2 * LIV), mz: new Uint8Array(N2 * LIV), stanzaDi: new Uint16Array(N2 * LIV),
     suolo: new Uint8Array(N2), pieno: new Uint8Array(N2), edDi: new Uint16Array(N2), hT: new Float32Array((S + 1) * (S + 1)), blocco: new Uint8Array(N2 * LIV),
     edifici: [null], stanze: [null], sup: [], oggetti: [], luci: [], bottini: [], isolati: [], decal: [], fuochi: [], urti: [], alberi: [], veicoli: [], cavi: [], colline: [],
+    basso: new Uint8Array(N2), forse: new Float32Array((S + 1) * (S + 1)), attesa: [], cumuli: [], // basso: celle coperte di macerie che restano alla quota della strada
   };
-  const { pav, mx, mz, stanzaDi, suolo, pieno, edDi, hT, blocco } = M;
+  const { pav, mx, mz, stanzaDi, suolo, pieno, edDi, hT, blocco } = M; M.giu = (k) => suolo[k] === ST.asfalto + 1 || M.basso[k] === 1; // cella alla quota della strada: vedi inStrada
   const C = (x, z) => z * S + x;
 
   // ------------------------------------------------ strade e isolati
@@ -31,12 +41,14 @@ export function creaMappa(seme = 2041) {
     const x0 = xs[i][0] + VX[i], z0 = zs[j][0] + VZ[j], b = { i, j, x0, z0, x1: x0 + LX[i], z1: z0 + LZ[j], q: QUART[j][i] }; M.isolati.push(b);
     mar(x0 - 3, z0 - 3, b.x1 + 3, b.z1 + 3, ST.marciapiede); mar(x0, z0, b.x1, b.z1, b.q === 'PAR' ? ST.terra : b.q === 'IND' || b.q === 'MIL' ? ST.pavCemento : ST.marciapiede);
   }
-  const collina = (cx, cz, r, h, seme2 = 0) => { // cumulo di macerie: alza il terreno
-    M.colline.push([cx, cz, r, h]);
+  const alza = (cx, cz, r, h, seme2 = 0, T = hT) => { // cumulo di macerie: alza il terreno
     for (let z = Math.max(1, Math.floor(cz - r - 1)); z <= Math.min(S - 1, cz + r + 1); z++) for (let x = Math.max(1, Math.floor(cx - r - 1)); x <= Math.min(S - 1, cx + r + 1); x++) {
-      const d = Math.hypot(x - cx, z - cz) / r; if (d >= 1) continue; const k = 1 - d * d, y = h * k * k * (0.72 + 0.56 * rum(x * 0.55 + seme2, z * 0.55)); hT[z * (S + 1) + x] = Math.max(hT[z * (S + 1) + x], y); }
-    for (let z = Math.max(0, Math.floor(cz - r)); z < Math.min(S, cz + r); z++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(S, cx + r); x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < r * (0.72 + 0.25 * rum(x, z)) && !edDi[C(x, z)] && !pieno[C(x, z)]) suolo[C(x, z)] = (rum(x * 0.21 + rum(z * 0.5, x * 0.3) * 1.6, z * 0.23 + rum(x * 0.6, z * 0.4) * 1.6) > 0.5 ? ST.macerie : ST.detriti) + 1;
+      const d = Math.hypot(x - cx, z - cz) / r; if (d >= 1) continue; const k = 1 - d * d, y = h * k * k * (0.72 + 0.56 * rum(x * 0.55 + seme2, z * 0.55)); T[z * (S + 1) + x] = Math.max(T[z * (S + 1) + x], y); }
+    if (T === hT) for (let z = Math.max(0, Math.floor(cz - r)); z < Math.min(S, cz + r); z++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(S, cx + r); x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < r * (0.72 + 0.25 * rum(x, z)) && !edDi[C(x, z)] && !pieno[C(x, z)]) { if (suolo[C(x, z)] === ST.asfalto + 1) M.basso[C(x, z)] = 1; suolo[C(x, z)] = (rum(x * 0.21 + rum(z * 0.5, x * 0.3) * 1.6, z * 0.23 + rum(x * 0.6, z * 0.4) * 1.6) > 0.5 ? ST.macerie : ST.detriti) + 1; }
   };
+  const collina = (cx, cz, r, h, seme2) => { M.colline.push([cx, cz, r, h]); alza(cx, cz, r, h, seme2); };
+  // chiede un cumulo fatto in Blender ai piedi di un palazzo: lo posa cumuli.js alla fine. Fino ad allora danni.js trova in M.forse le altezze previste
+  M.vorrei = (e, k, t, cx, cz, r, h, seme2, base) => { const c = [cx, cz, r, h]; M.colline.push(c); alza(cx, cz, r, h, seme2, M.forse); M.attesa.push({ e, k, t, c, seme: seme2, base }); };
 
   // ------------------------------------------------ edifici
   const STILI = {
@@ -73,13 +85,13 @@ export function creaMappa(seme = 2041) {
   function interno(e) {
     const { L, P, n } = e; const A = 6, cb = A + 2, I = INTERNI[e.uso] || INTERNI.appartamenti; e.muroComune = I[0][0]; e.pavComune = e.uso === 'fabbrica' ? 'pavCemento' : e.uso === 'appartamenti' ? 'pavPiastrelle' : I[1][I[1].length - 1];
     const doppia = P >= 14; // P = 14 o più: stanze sui due lati del corridoio
-    const scale = [ri(2, Math.max(2, Math.min(6, L - 8)))]; if (L >= 26) scale.push(L - ri(6, 9)); e.scale = scale;
-    const atrio = Math.max(1, Math.min(L - 6, Math.floor(L / 2) - 2 + ri(-2, 2))), aw = L >= 22 ? 5 : 4;
+    const scale = [ri(2, Math.max(2, Math.min(6, L - 8)))]; if (L >= 26) scale.push(L - ri(8, 11)); e.scale = scale;
+    const atrio = Math.max(1, Math.min(L - 6, Math.floor(L / 2) - 2 + ri(-2, 2))), aw = L >= 22 ? 5 : 4; G = caso(e.id * 7919 + seme); // da qui il generatore è quello del palazzo
     for (let f = 0; f < n; f++) {
       const fab = e.uso === 'fabbrica', vuotoB = fab && f > 0;
       stanza(e, f, 0, A, L, cb, 'corridoio');
       // fila A: scale e stanze profonde 6
-      let zone = [], p = 0; for (const s of scale) { if (s > p) zone.push([p, s]); p = s + 4; } if (p < L) zone.push([p, L]);
+      let zone = [], p = 0; for (const s of scale) { if (s > p) zone.push([p, s]); p = s + SC; } if (p < L) zone.push([p, L]);
       const file = [];
       for (const [a, b] of zone) { if (b - a < 3) { file.push([a, b, 0, A, 1]); continue; } const t = tagli(a, b, 3, fab ? 9 : e.uso === 'uffici' ? 7 : 5); for (let i = 0; i < t.length - 1; i++) file.push([t[i], t[i + 1], 0, A, 0]); }
       const aperta = doppia && !vuotoB && ((e.uso === 'uffici' && pr(0.5)) || fab || (f === 0 && e.negozi && pr(0.3)));
@@ -89,7 +101,7 @@ export function creaMappa(seme = 2041) {
       }
       const TIPI = { appartamenti: ['soggiorno', 'camera', 'camera', 'cucina', 'soggiorno', 'bagno'], uffici: ['ufficio', 'ufficio', 'archivio', 'riunioni'], ospedale: ['corsia', 'corsia', 'ambulatorio', 'magazzino', 'bagno'], scuola: ['aula', 'aula', 'aula', 'archivio', 'bagno'], fabbrica: ['officina', 'magazzino'], albergo: ['camera', 'camera', 'bagno', 'soggiorno'] };
       const st = file.map(([a, b, va, vb, sgab, ap]) => { let t = sgab ? 'ripostiglio' : f === 0 && e.negozi && va > 0 ? 'negozio' : ap && !fab ? 'openspace' : sc(TIPI[e.uso]); if (t === 'bagno' && (b - a) * (vb - va) > 36) t = TIPI[e.uso][0]; const s = stanza(e, f, a, va, b, vb, t); s.fila = va > 0 ? 'B' : 'A'; s.aperta = ap; return s; });
-      for (const s of scale) stanza(e, f, s, 0, s + 4, A, 'scale');
+      for (const s of scale) stanza(e, f, s, 0, s + SC, A, 'scale');
       // muri interni: tra stanze e verso il corridoio
       for (let v = 0; v < P; v++) for (let u = 0; u < L; u++) {
         const q = stanzaDi[f * N2 + cel(e, u, v)]; if (u > 0) { const w = stanzaDi[f * N2 + cel(e, u - 1, v)]; if (w !== q && (w || q)) bu(e, f, u, v, B.MURO); } if (v > 0) { const w = stanzaDi[f * N2 + cel(e, u, v - 1)]; if (w !== q && (w || q)) bv(e, f, u, v, B.MURO); }
@@ -102,12 +114,11 @@ export function creaMappa(seme = 2041) {
       if (doppia && f === 0) for (let u = atrio; u < atrio + aw; u++) bv(e, f, u, cb, B.VUOTO);
       // passaggi tra stanze vicine: porte o muri sfondati
       for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i]; if (a.fila === b.fila && a.u1 === b.u0 && pr(0.42)) { const v = ri(a.v0 + 1, a.v1 - 2), t = pr(0.55) ? B.ROTTO : B.PORTA; bu(e, f, b.u0, v, t); if (t === B.ROTTO && v + 1 < a.v1 - 1) bu(e, f, b.u0, v + 1, t); } }
-      // scale: apertura larga 2 sul corridoio, muro di spina, rampe
+      // scale: tutte aperte sul corridoio, pianerottolo a metà altezza, ringhiera tra le due rampe
       for (const s of scale) {
-        bv(e, f, s, A, B.ARCO); bv(e, f, s + 1, A, B.ARCO); bv(e, f, s + 2, A, B.ARCO); bv(e, f, s + 3, A, B.ARCO); const y = f * H;
-        for (let v = 1; v < 5; v++) bu(e, f, s + 2, v, B.SPINA);
-        aggSup(e, s, A - 1, s + 2, A - 5, 'v', y, y + H / 2, 'rampa'); aggSup(e, s, A - 5, s + 4, 0, 'v', y + H / 2, y + H / 2, 'piano'); aggSup(e, s + 2, A - 5, s + 4, A - 1, 'v', y + H / 2, y + H, 'rampa');
-        for (let v = 0; v < A - 1; v++) for (let u = s; u < s + 4; u++) if (f > 0) pav[f * N2 + cel(e, u, v)] = 0;
+        const y = f * H, m = s + SC / 2; for (let u = s; u < s + SC; u++) bv(e, f, u, A, B.ARCO); for (let v = 2; v < A - 1; v++) bu(e, f, m, v, B.RAMPA);
+        aggSup(e, s, A - 1, m, 2, 'v', y, y + H / 2, 'rampa'); aggSup(e, s, 2, s + SC, 0, 'v', y + H / 2, y + H / 2, 'piano'); aggSup(e, m, 2, s + SC, A - 1, 'v', y + H / 2, y + H, 'rampa');
+        for (let v = 0; v < A - 1; v++) for (let u = s; u < s + SC; u++) if (f > 0) pav[f * N2 + cel(e, u, v)] = 0;
       }
       // facciate
       const passo = { singole: 3, doppie: 3, triple: 4, nastro: 1, alte: 4 }[e.stile[2]], largo = { singole: 1, doppie: 2, triple: 3, nastro: 1, alte: 2 }[e.stile[2]];
@@ -115,7 +126,7 @@ export function creaMappa(seme = 2041) {
       const tipoF = () => (f === 0 ? (pr(0.55) ? B.ASSI : B.FINESTRA) : pr(0.12) ? B.ASSI : B.FINESTRA);
       let tA = 0, tB = 0;
       for (let u = 0; u < L; u++) {
-        const sca = scale.some((s) => u >= s && u < s + 4); if (!fin(u, L) || (u && !fin(u - 1, L))) { tA = tipoF(); tB = tipoF(); }
+        const sca = scale.some((s) => u >= s && u < s + SC); if (!fin(u, L) || (u && !fin(u - 1, L))) { tA = tipoF(); tB = tipoF(); }
         bv(e, f, u, 0, fin(u, L) && !sca && !(fab && f === 0) ? tA : B.MURO); let t = fin(u, L) ? tB : B.MURO;
         if (f === 0 && e.negozi && doppia) t = (u + 1) % 6 === 0 ? B.MURO : B.VETRINA; if (vuotoB) t = fin(u, L) ? B.FINESTRA : B.MURO; bv(e, f, u, P, t);
       }
@@ -129,9 +140,9 @@ export function creaMappa(seme = 2041) {
     for (let v = 0; v < P; v++) for (let u = 0; u < L; u++) pav[n * N2 + cel(e, u, v)] = ST.ghiaia + 1;
     for (let u = 0; u < L; u++) { bv(e, n, u, 0, B.PARAPETTO); bv(e, n, u, P, B.PARAPETTO); } for (let v = 0; v < P; v++) { bu(e, n, 0, v, B.PARAPETTO); bu(e, n, L, v, B.PARAPETTO); }
     for (const s of scale) {
-      const id = stanza(e, n, s, 0, s + 4, A, 'scale'); for (let v = 0; v < A - 1; v++) for (let u = s; u < s + 4; u++) pav[n * N2 + cel(e, u, v)] = 0;
-      for (let u = s; u < s + 4; u++) { bv(e, n, u, 0, B.MURO); bv(e, n, u, A, u === s + 2 ? B.PORTA : B.MURO); pav[(n + 1) * N2 + cel(e, u, 0)] = 0; } for (let v = 0; v < A; v++) { bu(e, n, s, v, B.MURO); bu(e, n, s + 4, v, B.MURO); }
-      for (let v = 0; v < A; v++) for (let u = s; u < s + 4; u++) pav[(n + 1) * N2 + cel(e, u, v)] = ST.cemento + 1; bv(e, n, s, A - 1, B.RINGHIERA); bv(e, n, s + 1, A - 1, B.RINGHIERA); for (let v = 1; v < A - 1; v++) bu(e, n, s + 2, v, B.RINGHIERA); // anche di fianco all'ultima rampa, se no si cade su quella di sotto
+      const m = s + SC / 2, id = stanza(e, n, s, 0, s + SC, A, 'scale'); for (let v = 0; v < A - 1; v++) for (let u = s; u < s + SC; u++) pav[n * N2 + cel(e, u, v)] = 0;
+      for (let u = s; u < s + SC; u++) { bv(e, n, u, 0, B.MURO); bv(e, n, u, A, u === m || u === m + 1 ? B.PORTA : B.MURO); } for (let v = 0; v < A; v++) { bu(e, n, s, v, B.MURO); bu(e, n, s + SC, v, B.MURO); }
+      for (let v = 0; v < A; v++) for (let u = s; u < s + SC; u++) pav[(n + 1) * N2 + cel(e, u, v)] = ST.cemento + 1; for (let u = s; u < m; u++) bv(e, n, u, A - 1, B.RINGHIERA); for (let v = 2; v < A - 1; v++) bu(e, n, m, v, B.RAMPA); // anche di fianco all'ultima rampa, se no si cade su quella di sotto
     }
     // rovina: buchi nei pavimenti, squarci in facciata
     const cand = M.stanze.filter((s) => s && s.ed === e.id && s.f >= 1 && s.f < n && !['scale', 'corridoio', 'bagno', 'ripostiglio'].includes(s.tipo) && s.u1 - s.u0 >= 4 && s.v1 - s.v0 >= 5);
@@ -141,7 +152,7 @@ export function creaMappa(seme = 2041) {
       for (let v = s.v0; v < s.v1; v++) for (let u = s.u0; u < s.u1; u++) { const d = Math.hypot(u + 0.5 - cu, v + 0.5 - cv); const pv = s.porta ? Math.hypot(u - s.porta[0], v + 0.5 - s.porta[1]) : 9; if (d < r && pv > 1.6) { pav[s.f * N2 + cel(e, u, v)] = 0; } }
     }
     if (pr(e.rovina * 0.8)) { const s = M.stanze.filter((s) => s && s.ed === e.id && s.f === n - 1 && !['scale', 'corridoio'].includes(s.tipo)); if (s.length) { const t = sc(s), cu = (t.u0 + t.u1) / 2, cv = (t.v0 + t.v1) / 2; for (let v = t.v0; v < t.v1; v++) for (let u = t.u0; u < t.u1; u++) if (Math.hypot(u + 0.5 - cu, v + 0.5 - cv) < 1.8) pav[n * N2 + cel(e, u, v)] = 0; } }
-    for (let i = 0; i < Math.round(e.rovina * 3); i++) { const f = ri(1, n - 1), u = ri(2, L - 4), lato = pr(0.5) ? 0 : P; if (n < 2) break; for (let k = 0; k < ri(2, 3); k++) if (bv(e, f, u + k, lato) !== B.MURO || !scale.some((s) => u + k >= s && u + k < s + 4)) bv(e, f, u + k, lato, B.ROTTO); }
+    for (let i = 0; i < Math.round(e.rovina * 3); i++) { const f = ri(1, n - 1), u = ri(2, L - 4), lato = pr(0.5) ? 0 : P; if (n < 2) break; for (let k = 0; k < ri(2, 3); k++) if (bv(e, f, u + k, lato) !== B.MURO || !scale.some((s) => u + k >= s && u + k < s + SC)) bv(e, f, u + k, lato, B.ROTTO); }
   }
 
   // ------------------------------------------------ riempimento degli isolati
@@ -151,14 +162,16 @@ export function creaMappa(seme = 2041) {
     const w = x1 - x0, d = z1 - z0; if (w <= max && d <= max + 4) { out.push([x0, z0, x1, z1]); return; }
     const g = pr(0.4) ? ri(4, 6) : 3; if (w > d) { const m = x0 + Math.round(w * rf(0.42, 0.58)); lotti(x0, z0, m - (g >> 1), z1, out, max); lotti(m + g - (g >> 1), z0, x1, z1, out, max); } else { const m = z0 + Math.round(d * rf(0.42, 0.58)); lotti(x0, z0, x1, m - (g >> 1), out, max); lotti(x0, m + g - (g >> 1), x1, z1, out, max); }
   }
-  function versoStrada(e, b) { // la facciata principale (v = P) guarda il lato più vicino al bordo dell'isolato
-    if (e.ruota) { const s = e.x0 - b.x0, d = b.x1 - e.x1; e.fv = s < d; } else { const s = e.z0 - b.z0, d = b.z1 - e.z1; e.fv = s < d; } e.fu = pr(0.5);
+  const guarda = (e, b) => { e.fv = e.ruota ? e.x0 - b.x0 < b.x1 - e.x1 : e.z0 - b.z0 < b.z1 - e.z1; }; // la facciata principale (v = P) guarda il lato più vicino al bordo dell'isolato
+  function versoStrada(e, b) {
+    guarda(e, b); e.fu = pr(0.5);
   }
   function visitabile(b, x0, z0, x1, z1, extra = {}) {
     let w = x1 - x0, d = z1 - z0; const maxP = extra.maxP || 21; if (Math.min(w, d) > maxP) { if (w <= d) { const dd = w - maxP; if (x0 - b.x0 > b.x1 - x1) x0 += dd; w = maxP; } else { const dd = d - maxP; if (z0 - b.z0 > b.z1 - z1) z0 += dd; d = maxP; } }
-    const a = ALT[b.q] || ALT.RES; const e = nuovo(x0, z0, w, d, { q: b.q, n: ri(a[0], a[1]), uso: sc(USI[b.q] || ['appartamenti']), aperto: true, ...extra }); e.negozi = extra.negozi ?? ((b.q === 'COM' && pr(0.75)) || (b.q === 'CEN' && pr(0.4))); versoStrada(e, b); interno(e); return e;
+    const a = ALT[b.q] || ALT.RES; const e = nuovo(x0, z0, w, d, { q: b.q, n: ri(a[0], a[1]), uso: sc(USI[b.q] || ['appartamenti']), aperto: true, ...extra }); e.negozi = extra.negozi ?? ((b.q === 'COM' && pr(0.75)) || (b.q === 'CEN' && pr(0.4))); versoStrada(e, b);
+    interno(e); G = comune; comune.salta((CHIAMATE[quanti++] ?? 500) - (e.L >= 26 ? 3 : 2)); return e;
   }
-  const chiuso = (b, x0, z0, x1, z1, extra = {}) => { const a = ALT[b.q] || ALT.RES; let n = ri(a[0], a[1] + 1); if (b.q === 'CEN' && pr(0.45)) n = ri(13, 27); return nuovo(x0, z0, x1 - x0, z1 - z0, { q: b.q, n, aperto: false, negozi: b.q === 'COM' || (b.q === 'CEN' && pr(0.6)), ...extra }); };
+  const chiuso = (b, x0, z0, x1, z1, extra = {}) => { const a = ALT[b.q] || ALT.RES; let n = ri(a[0], a[1] + 1); if (b.q === 'CEN' && pr(0.45)) n = ri(13, 27); const e = nuovo(x0, z0, x1 - x0, z1 - z0, { q: b.q, n, aperto: false, negozi: b.q === 'COM' || (b.q === 'CEN' && pr(0.6)), ...extra }); guarda(e, b); return e; };
   M.aperti = [];
   for (const b of M.isolati) {
     const { x0, z0, x1, z1 } = b, w = x1 - x0, d = z1 - z0;
@@ -184,7 +197,7 @@ export function creaMappa(seme = 2041) {
     else if (ox1 - ox0 >= 6 && (b.z0 - a.z1 > 0 || a.z0 - b.z1 > 0)) { const za = b.z0 > a.z1 ? a.z1 : b.z1, zb = b.z0 > a.z1 ? b.z0 : a.z0; if (zb - za > 7) continue; const x = ri(ox0 + 2, ox1 - 4); for (let z = za; z < zb; z++) for (let k = 0; k < 2; k++) pav[alt * N2 + C(x + k, z)] = ST.assi + 1; for (let k = 0; k < 2; k++) { mz[alt * N2 + C(x + k, za)] = 0; mz[alt * N2 + C(x + k, zb)] = 0; } M.passerelle.push([x, za, x + 2, zb, alt]); }
   }
   // cumuli di macerie accanto ai palazzi chiusi e per strada
-  for (const e of M.edifici) { if (!e || e.aperto) continue; if (pr(0.7)) { const l = ri(0, 3), r = rf(2.5, 5), h = rf(0.7, 1.7); const p = l === 0 ? [e.x0 - r * 0.25, rf(e.z0 + 3, e.z1 - 3)] : l === 1 ? [e.x1 + r * 0.25, rf(e.z0 + 3, e.z1 - 3)] : l === 2 ? [rf(e.x0 + 3, e.x1 - 3), e.z0 - r * 0.25] : [rf(e.x0 + 3, e.x1 - 3), e.z1 + r * 0.25]; collina(p[0], p[1], r, h, e.id * 7); } }
+  for (const e of M.edifici) { if (!e || e.aperto) continue; if (pr(0.7)) { const l = ri(0, 3), r = rf(2.5, 5), h = rf(0.7, 1.7); const p = l === 0 ? [e.x0 - r * 0.25, rf(e.z0 + 3, e.z1 - 3)] : l === 1 ? [e.x1 + r * 0.25, rf(e.z0 + 3, e.z1 - 3)] : l === 2 ? [rf(e.x0 + 3, e.x1 - 3), e.z0 - r * 0.25] : [rf(e.x0 + 3, e.x1 - 3), e.z1 + r * 0.25], k = [3, 1, 2, 0][l]; M.vorrei(e, k, lato(e, k).metri(...p), p[0], p[1], r, h, e.id * 7); } }
   for (const a of M.aperti) if (a.tipo === 'macerie') { const cx = (a.x0 + a.x1) / 2, cz = (a.z0 + a.z1) / 2; collina(cx, cz, Math.min(a.x1 - a.x0, a.z1 - a.z0) * 0.52, rf(2.2, 3.4), 3); collina(cx + rf(-5, 5), cz + rf(-5, 5), 6, 2.4, 9); } else if (a.tipo === 'cortile') mar(a.x0, a.z0, a.x1, a.z1, ST.terra);
   // viadotto: percorre il viale largo, crollato in due punti; dove è crollato il piano scende fino a terra
   { const [z, l] = zs[3], z0 = z + (l >> 1) - 6, z1 = z0 + 12, tr = [[22, 128], [176, 292], [338, 446]], y = 2 * H; M.viadotto = { z0, z1, y, tratti: tr.map(([x0, x1]) => ({ x0, x1 })), rampe: [[128, 148, y, 0], [156, 176, 0, y], [318, 338, 0, y]], piloni: [] };
@@ -193,13 +206,24 @@ export function creaMappa(seme = 2041) {
     for (const [x, r] of [[152, 5], [300, 6], [312, 5]]) { collina(x, z0 + 4, r, 1.5, 5); collina(x + 2, z1 - 3, r - 1, 1.2, 6); }
     for (let k = z0; k < z1; k++) { for (const x of [22, 292, 446]) mx[2 * N2 + C(x, k)] = B.PARAPETTO; }
     for (let zz = z0 - 1; zz <= z1 + 1; zz++) for (const [a, b] of [[120, 149], [155, 184], [317, 346]]) for (let x = a; x <= b; x++) hT[zz * (S + 1) + x] = 0; }
+  // altezza dei palazzi chiusi: quelli alti hanno quattro corpi, almeno uno a tutta altezza
+  for (const e of M.edifici) {
+    if (!e || e.aperto) continue; if (e.n < 12) { e.parti = [[e.x0, e.z0, e.x1, e.z1, e.n]]; continue; } const r = caso(e.id * 613 + 29), x = e.x0 + Math.round(e.w * (0.35 + r() * 0.3)), z = e.z0 + Math.round(e.d * (0.35 + r() * 0.3)), h = [0, 1, 2, 3].map(() => e.n - (r() < 0.55 ? 1 + Math.floor(r() * 8) : 0)); h[Math.floor(r() * 4)] = e.n;
+    e.parti = [[e.x0, e.z0, x, z, h[0]], [x, e.z0, e.x1, z, h[1]], [e.x0, z, x, e.z1, h[2]], [x, z, e.x1, e.z1, h[3]]];
+  }
+  M.vis = vis; danni(M); cumuli(M, alza);
   // il terreno sotto i palazzi e lungo i muri dei palazzi visitabili resta piano
   for (const e of vis) for (let z = Math.max(0, e.z0 - 1); z <= Math.min(S, e.z1 + 1); z++) for (let x = Math.max(0, e.x0 - 1); x <= Math.min(S, e.x1 + 1); x++) hT[z * (S + 1) + x] = 0;
-  M.vis = vis; M.fn = { cel, pun, bu, bv, collina, C }; M.R = R;
-  arreda(M, { R, ri, rf, sc, pr });
+  M.fn = { cel, pun, bu, bv, collina, C }; M.R = R; componi(M);
+  const aParte = (s, quante, fai) => { G = caso(s); fai(); G = comune; comune.salta(quante); }; // un lavoro con un caso suo, al posto di «quante» chiamate del generatore comune
+  arreda(M, { R, ri, rf, sc, pr, aParte }); insegne(M); for (const [i, h] of M.quote) hT[i] = h;
   return M;
 }
 
 // ------------------------------------------------ arredi, strada, bottino
 import { ARREDI } from './arredi.js';
+import { danni } from './danni.js';
+import { cumuli } from './cumuli.js';
+import { lato } from './lati.js';
+import { componi, insegne } from './facciate.js';
 function arreda(M, u) { ARREDI(M, u); }

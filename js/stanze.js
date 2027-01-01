@@ -2,7 +2,7 @@
 // Ogni stanza ha un caso suo (il seme è il suo numero): se una cambia, le altre restano uguali.
 // u corre lungo il palazzo, v in profondità; lati di una stanza: 0 = v0, 1 = v1, 2 = u0, 3 = u1. La fronte dei mobili è verso +z del modello.
 import { MIS } from './misure.js';
-import { S, H, N2, B, caso } from './mappa.js'; // importazione circolare: questi nomi si usano solo dentro le funzioni
+import { S, H, N2, B, SC, caso } from './mappa.js'; // importazione circolare: questi nomi si usano solo dentro le funzioni
 const PI = Math.PI, SOFFITTO = 3.05, LATI = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // da ogni lato verso l'interno
 
 // larghezza, altezza, profondità, x y z minimi (i modelli con tre misure sono centrati e poggiano a terra)
@@ -113,7 +113,7 @@ export function creaStanze(M, { ogg, urto }) {
 
   // ------------------------------------------------ inizio e fine di ogni stanza
   function apri(q) {
-    s = q; e = M.edifici[s.ed]; R = caso(7919 * s.id + 13); Y = s.f * H; zo = { u0: s.u0, v0: s.v0, u1: s.u1, v1: s.v1 }; occ = [];
+    s = q; e = M.edifici[s.ed]; R = caso(7919 * s.id + 13); Y = s.f * H; zo = { u0: s.u0, v0: s.v0, u1: s.u1, v1: s.v1 }; occ = [...(s.rotta || [])];
     const O = pun(e, 0, 0); D = LATI.map(([a, b], l) => { const p = pun(e, a, b), t = pun(e, l < 2 ? 1 : 0, l < 2 ? 0 : 1), nx = p[0] - O[0], nz = p[1] - O[1], r = Math.atan2(nx, nz), tx = t[0] - O[0], tz = t[1] - O[1]; return { r, nx, nz, tx, tz, segno: Math.sign(tx * Math.cos(r) - tz * Math.sin(r)) }; });
     const a = pun(e, s.u0 + sp(2), s.v0 + sp(0)), b = pun(e, s.u1 - sp(3), s.v1 - sp(1)); lim = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
     larg = s.u1 - s.u0; const p = s.v1 - s.v0, n = larg * p; ki = new Int32Array(n); for (let v = 0; v < p; v++) for (let u = 0; u < larg; u++) ki[v * larg + u] = s.f * N2 + cel(e, s.u0 + u, s.v0 + v);
@@ -335,7 +335,7 @@ export function creaStanze(M, { ogg, urto }) {
   }
   function corridoio() {
     const t = e.uso, L = lar(), n = (k) => Math.max(1, Math.round(L / k)), M2 = { l: [0, 0, 1] }, da = (...x) => ({ ...M2, ...Object.assign({}, ...x) }); for (let i = n(18); i--;) { appendi('cassettaIdrante', da({ y: 0.9, iz: 0 })); if (pr(0.7)) appendi('estintore', da({ y: 0.95, iz: 0 })); }
-    for (const l of [0, 1]) for (let i = s.u0; i < s.u1; i++) { const b = bordo(l, i); if (b === B.ARCO && l === 0 && (i === s.u0 || bordo(l, i - 1) !== B.ARCO)) appendi('uscita', { l, a: i + 2, max: 0.5, y: 2.62, iz: 0 }); if (b !== B.PORTA) continue; if (t === 'appartamenti' && pr(0.55)) { const q = punto(l, i + 0.5, 0.4); metti('zerbino', q[0], q[1], D[l].r + rf(-0.15, 0.15), { piatto: true, y: 0.004 }); } if (pr(0.5)) appendi('interruttore', { l, a: i + sc([-0.35, 1.35]), max: 0.12, y: 1.25, iz: 0 }); }
+    for (const l of [0, 1]) for (let i = s.u0; i < s.u1; i++) { const b = bordo(l, i); if (b === B.ARCO && l === 0 && (i === s.u0 || bordo(l, i - 1) !== B.ARCO)) appendi('uscita', { l, a: i + SC / 2, max: 0.5, y: 2.62, iz: 0 }); if (b !== B.PORTA) continue; if (t === 'appartamenti' && pr(0.55)) { const q = punto(l, i + 0.5, 0.4); metti('zerbino', q[0], q[1], D[l].r + rf(-0.15, 0.15), { piatto: true, y: 0.004 }); } if (pr(0.5)) appendi('interruttore', { l, a: i + sc([-0.35, 1.35]), max: 0.12, y: 1.25, iz: 0 }); }
     if (t === 'appartamenti') { for (let i = n(14); i--;) { const q = sc(['bici', 'passeggino', 'piantaSecca', 'armadietto', 'sedia', 'lavatrice', 'frigo', 'scaffale']); parete(q, da({ libero: q === 'sedia' || q === 'piantaSecca' || q === 'passeggino', storto: 0.15 })); if (pr(0.5)) quadro(da({})); } terra(['sacco', 'scatola', 'bottiglia', 'valigia', 'scatolette', 'orsetto'], n(8)); }
     else if (t === 'uffici') { for (let i = n(12); i--;) { const q = sc(['acqua', 'fotocopiatrice', 'schedario', 'sedieAttesa', 'piantaSecca', 'distributore', 'panchinaLegno']); parete(q, da({ libero: q === 'piantaSecca' })); appendi(sc(['bacheca', 'quadroAstratto', 'quadroPaese', 'posterAllarme']), da({ y: 1.25, iz: 0 })); } terra(['cestinoCarta', 'scatola', 'faldoni', 'bottiglia', 'sediaUfficio'], n(9)); terra('fogli', n(8)); }
     else if (t === 'albergo') { for (let u = s.u0 + 1.4; u < s.u1 - 1; u += 1.96) if (pr(0.93)) centro('tappeto', u, (s.v0 + s.v1) / 2, 0, { piatto: true, y: 0.004, dr: pr(0.12) ? rf(-0.2, 0.2) : 0 }); for (let i = n(6); i--;) quadro(da({})); for (let i = n(13); i--;) { const q = parete(sc(['armadietto', 'poltrona', 'divanoBasso', 'carrello', 'credenza']), da({})); if (q && q.t === 'armadietto') { sopra(q, 'vaso', rf(-0.3, 0.3), 1.18, 0); appendi('specchio', { l: q.l, a: q.a, max: 0.2, y: 1.45, s: 0.8, iz: 0 }); } } terra(['valigia', 'cuscini', 'coperta', 'bottiglia', 'valigia'], n(9)); }
@@ -344,7 +344,7 @@ export function creaStanze(M, { ogg, urto }) {
     else { for (let i = n(10); i--;) { parete(sc(['bidone', 'bidoneBlu', 'quadroElettrico', 'carrelloAttrezzi', 'armadietti', 'cassa', 'cassettieraAttrezzi']), da({ storto: 0.1 })); if (pr(0.6)) appendi('posterAllarme', da({ y: 1.35 })); } terra(['cono', 'tanica', 'scatola', 'cassetta', 'gomma', 'bottiglia'], n(7)); }
   }
   function scale() { // cose piccole, che non danno fastidio a chi sale
-    if (s.f >= e.n) return; const su = (t, u, v, y, o = {}) => { const q = pun(e, u, v); ogg(t, q[0], Y + y, q[1], rf(0, 6.28), { f: s.f, libero: true, ...o }); }; if (pr(0.5)) su(sc(['scatola', 'bottiglia', 'sacco', 'libriPila', 'orsetto', 'scatolette', 'secchio']), s.u0 + rf(0.5, 3.5), rf(0.35, 0.75), H / 2); if (pr(0.35)) su('fogli', s.u0 + rf(1, 3), 0.55, H / 2 + 0.006, { s: 0.55 }); if (pr(0.3)) su('calcinacci', s.u0 + rf(1, 3), 0.5, H / 2 + 0.01, { s: 0.6 }); if (pr(0.4)) appendi('estintore', { l: [2, 3], a: 5.45, max: 0.4, y: 0.95, iz: 0 }); if (s.f === 0 && pr(0.6)) su(sc(['bici', 'passeggino', 'scatola', 'scopa']), s.u0 + 3.2, 3.2, 0, {});
+    if (s.f >= e.n) return; const su = (t, u, v, y, o = {}) => { const q = pun(e, u, v); ogg(t, q[0], Y + y, q[1], rf(0, 6.28), { f: s.f, libero: true, ...o }); }; if (pr(0.5)) su(sc(['scatola', 'bottiglia', 'sacco', 'libriPila', 'orsetto', 'scatolette', 'secchio']), s.u0 + rf(0.5, SC - 0.5), rf(0.35, 0.75), H / 2); if (pr(0.35)) su('fogli', s.u0 + rf(1, SC - 1), 0.8, H / 2 + 0.006, { s: 0.55 }); if (pr(0.3)) su('calcinacci', s.u0 + rf(1, SC - 1), 0.7, H / 2 + 0.01, { s: 0.6 }); if (pr(0.4)) appendi('estintore', { l: [2, 3], a: 5.45, max: 0.4, y: 0.95, iz: 0 }); if (s.f === 0 && pr(0.6)) su(sc(['bici', 'passeggino', 'scatola', 'scopa']), s.u0 + SC / 2 + 1.5, 3.2, 0, {});
   }
   function rifugio() { // qualcuno ci ha vissuto: giacigli, scorte, una lampada accesa
     const k = centro(sc(['cassaMilitare2', 'tavolino', 'cassaMilitare2']), mu() + rf(-0.6, 0.6), mv() + rf(-0.6, 0.6), 0, { dr: rf(-0.5, 0.5) }); if (k) { const h = k.t === 'tavolino' ? 0.5 : 0.48; lume(sopra(k, 'lampadaTavolo', 0.15, h, 0, rf(0, 6), { s: 0.7 }), 0.55, 1.2); sopra(k, 'scatolette', -0.2, h, 0.05); sopra(k, 'bottiglia', -0.38, h, -0.1); for (const [x, z, r] of [[0, 1, PI], [0, -1, 0], [1.2, 0, -PI / 2]]) if (pr(0.7)) accanto(k, sc(['sediaPlastica', 'cassetta', 'sgabello']), x, z, r + rf(-0.4, 0.4), { libero: true }); }
@@ -444,7 +444,7 @@ export function creaStanze(M, { ogg, urto }) {
   function luci() {
     accese = []; if (s.f >= e.n) return; const neon = (u, v, c, p, guasta) => { const q = pun(e, u, v); accese.push([u, v]); M.luci.push({ x: q[0], y: Y + 2.6, z: q[1], c, p, tipo: 'neon', f: s.f, guasta, r: e.ruota }); };
     if (s.tipo === 'corridoio') { for (let u = s.u0 + 4; u < s.u1; u += 9) if (pr(e.uso === 'ospedale' ? 0.6 : 0.33)) neon(u + 0.5, (s.v0 + s.v1) / 2, e.uso === 'ospedale' ? [0.55, 0.85, 0.75] : pr(0.4) ? [1, 0.16, 0.07] : [1, 0.68, 0.36], 1.1, pr(0.4)); }
-    else if (s.tipo === 'scale') { if (pr(0.45)) { const q = pun(e, s.u0 + 2, 0.5); M.luci.push({ x: q[0], y: Y + H / 2 + 2.2, z: q[1], c: [1, 0.25, 0.1], p: 0.8, tipo: 'emergenza', f: s.f, r: e.ruota }); } }
+    else if (s.tipo === 'scale') { if (pr(0.45)) { const q = pun(e, s.u0 + SC / 2, 0.5); M.luci.push({ x: q[0], y: Y + H / 2 + 2.2, z: q[1], c: [1, 0.25, 0.1], p: 0.8, tipo: 'emergenza', f: s.f, r: e.ruota }); } }
     else if (e.uso !== 'appartamenti' && e.uso !== 'albergo' || s.tipo === 'negozio' || s.tipo === 'atrio') { const u = (s.u0 + s.u1) / 2, v = (s.v0 + s.v1) / 2; if (pr(s.tipo === 'negozio' || s.tipo === 'atrio' ? 0.3 : 0.1) && pav[(s.f + 1) * N2 + cel(e, Math.floor(u), Math.floor(v))]) neon(u, v, e.uso === 'ospedale' ? [0.6, 0.88, 0.8] : pr(0.5) ? [0.8, 0.9, 1] : [1, 0.75, 0.45], 1, false); }
   }
 

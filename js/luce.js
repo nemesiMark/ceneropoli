@@ -5,16 +5,16 @@ import { S, H, N2, LIV, B } from './mappa.js';
 export const NL = 14;
 const CHIUDE = new Uint8Array(16); for (const t of [B.MURO, B.SPINA, B.SARACINESCA]) CHIUDE[t] = 1;
 const PASSO = new Float32Array(16); // quanta luce passa da ogni bordo
-PASSO[B.VUOTO] = 1; PASSO[B.PORTA] = 0.72; PASSO[B.FINESTRA] = 0.5; PASSO[B.ARCO] = 0.86; PASSO[B.VETRINA] = 0.74; PASSO[B.ROTTO] = 0.85; PASSO[B.RINGHIERA] = 0.95; PASSO[B.ASSI] = 0.2; PASSO[B.PARAPETTO] = 0.95; PASSO[B.RETE] = 0.95; PASSO[B.ANTA] = 0.9;
+PASSO[B.VUOTO] = 1; PASSO[B.PORTA] = 0.72; PASSO[B.FINESTRA] = 0.5; PASSO[B.ARCO] = 0.86; PASSO[B.VETRINA] = 0.74; PASSO[B.ROTTO] = 0.85; PASSO[B.RINGHIERA] = 0.95; PASSO[B.ASSI] = 0.2; PASSO[B.PARAPETTO] = 0.95; PASSO[B.RETE] = 0.95; PASSO[B.ANTA] = 0.9; PASSO[B.RAMPA] = 0.95;
 
 export function creaLuce(M) {
-  const { pav, mx, mz, edDi, pieno, stanzaDi, edifici } = M, NT = N2 * NL, W2 = S >> 1, N4 = W2 * W2;
+  const { pav, mx, mz, edDi, scavo, stanzaDi, edifici } = M, NT = N2 * NL, W2 = S >> 1, N4 = W2 * W2;
   // 0 = aperto, 1 = pieno, 2 = interno
   const cls = new Uint8Array(NT), alt = new Float32Array(N4), ponte = new Uint8Array(N2);
   for (const t of M.viadotto.tratti) for (let z = M.viadotto.z0; z < M.viadotto.z1; z++) for (let x = t.x0; x < t.x1; x++) ponte[z * S + x] = 1;
   for (let k = 0; k < N2; k++) {
     const e = edifici[edDi[k]], x = k % S, z = (k / S) | 0; let a = 0;
-    if (e && !e.aperto) { let n = e.n; if (e.parti) for (const p of e.parti) if (x >= p[0] && x < p[2] && z >= p[1] && z < p[3]) n = p[4]; a = n * H + 0.8; for (let f = 0; f < NL && f < n; f++) cls[f * N2 + k] = 1; }
+    if (e && !e.aperto) { let n = e.n; if (e.parti) for (const p of e.parti) if (x >= p[0] && x < p[2] && z >= p[1] && z < p[3]) n = p[4]; a = n * H + 0.8; for (let f = 0; f < NL && f < n; f++) cls[f * N2 + k] = scavo[k] >> f & 1 ? 2 : 1; }
     else if (e) { for (let f = Math.min(LIV - 1, e.n + 1); f > 0; f--) if (pav[f * N2 + k]) { a = f * H; break; } for (let f = 0; f < e.n; f++) cls[f * N2 + k] = 2; if (stanzaDi[e.n * N2 + k]) cls[e.n * N2 + k] = 2; }
     const c = (z >> 1) * W2 + (x >> 1); if (a > alt[c]) alt[c] = a;
   }
@@ -37,7 +37,7 @@ export function creaLuce(M) {
   const coda = new Int32Array(1 << 21), dentro = new Uint8Array(NT); let te = 0, co = 0; const MASK = coda.length - 1;
   const spingi = (k, v) => { if (v > cie[k] + 0.004 && v > 0.006) { cie[k] = v; if (!dentro[k]) { dentro[k] = 1; coda[co++ & MASK] = k; } } };
   const vicini = (k, fai) => { const c = k % N2, x = c % S, f = (k / N2) | 0; if (f >= LIV) return; if (x > 0) fai(k - 1, PASSO[mx[k]], 0); if (x < S - 1) fai(k + 1, PASSO[mx[k + 1]], 0); if (c >= S) fai(k - S, PASSO[mz[k]], 0); if (c < N2 - S) fai(k + S, PASSO[mz[k + S]], 0); if (f > 0 && !pav[k]) fai(k - N2, 0.8, 1); if (f < LIV - 1 && !pav[k + N2]) fai(k + N2, 0.62, 2); };
-  for (const e of M.vis) for (let f = 0; f <= e.n; f++) for (let z = e.z0; z < e.z1; z++) for (let x = e.x0; x < e.x1; x++) { const k = f * N2 + z * S + x; if (cls[k] !== 2) continue; let v = 0; vicini(k, (j, p, s) => { if (cls[j] === 0 && p) v = Math.max(v, cie[j] * p * (s === 2 ? 1.5 : 1)); }); spingi(k, v); }
+  for (const e of edifici) if (e && (e.aperto || e.squarci)) for (let f = 0; f <= e.n && f < NL; f++) for (let z = e.z0; z < e.z1; z++) for (let x = e.x0; x < e.x1; x++) { const k = f * N2 + z * S + x; if (cls[k] !== 2) continue; let v = 0; vicini(k, (j, p, s) => { if (cls[j] === 0 && p) v = Math.max(v, cie[j] * p * (s === 2 ? 1.5 : 1)); }); spingi(k, v); }
   while (te !== co) { const k = coda[te++ & MASK]; dentro[k] = 0; const v = cie[k]; vicini(k, (j, p, s) => { if (cls[j] === 2 && p) spingi(j, v * (s ? p : p === 1 ? 0.84 : 0.84 * Math.min(1, p + 0.12))); }); }
   // lampade e fuochi
   const col = new Float32Array(NT * 3), dist = new Int16Array(N2).fill(-1), visti = [];

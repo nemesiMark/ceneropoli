@@ -1,7 +1,7 @@
 // Materiali della città. Tutti gli shader usano la stessa funzione di luce: sole con ombra, cielo e lampade
 // dal volume di luce, torcia, luci di lampi ed esplosioni, nebbia.
 import * as THREE from 'three';
-import { STRATI, TINTE } from './strati.js';
+import { ST, STRATI, TINTE } from './strati.js';
 import { caso } from './mappa.js';
 const v3 = (a = 0, b = 0, c = 0) => new THREE.Vector3(a, b, c), v4 = (a = 0, b = 0, c = 0, d = 0) => new THREE.Vector4(a, b, c, d);
 export const MAXL = 6;
@@ -89,20 +89,38 @@ struct Sup { vec3 alb; vec2 n; float ru, me; };
 Sup leggi(int s, vec2 uv){ vec4 q = uStr[s]; vec3 p = vec3(uv*q.x, float(s)); vec4 t = texture(tTec, p); return Sup(texture(tAlb, p).rgb, (t.xy*2. - 1.)*q.z, t.z, q.y); }
 Sup misto(Sup a, Sup b, float k){ return Sup(mix(a.alb, b.alb, k), mix(a.n, b.n, k), mix(a.ru, b.ru, k), mix(a.me, b.me, k)); }
 `;
+// pareti esterne dei palazzi, uguali per i tratti lisci (matMuro) e per i moduli (palazzi.js). r1 e r2 = le due letture del rumore, fu = fuliggine da 0 a 1
+const PARETE = /* glsl */ `
+void annerisci(inout Sup s, float fu, vec4 r1, vec4 r2){ if (fu < .02) return; float k = clamp(fu*1.5 - (1. - fu)*(r2.r*.55 + r1.g*.25), 0., 1.); s.alb *= 1. - .93*k; s.ru = mix(s.ru, .95, k); s.me *= 1. - .7*k; }
+// l'immagine dell'intonaco ha buchi bruni che si ripetono ogni 3,2 metri: restano solo in alcune zone del muro
+void intero(inout Sup s, int s1, vec4 r1){ if (s1 != ${ST.intonaco}) return; float k = ss(.42, .58, (s.alb.r - s.alb.b)/max(s.alb.g, .01))*ss(.95, .80, r1.g); s.alb = mix(s.alb, vec3(.148, .129, .094)*(.8 + s.alb.g*2.8), k); s.n *= 1. - k; }
+float colature(vec2 uv, float y, float h){ return clamp(smoothstep(.5, .95, texture(tRum, vec2(uv.x*.31, y*.012 + .3)).r*.65 + texture(tRum, vec2(uv.x*1.3, y*.03)).g*.35)*(.45 + .55*smoothstep(0., 2.1, h) + .4*ss(.95, .2, h)), 0., 1.); }
+// l'intonaco cade a chiazze, si aprono crepe, la pioggia lascia colature, alla base sale lo sporco
+void parete(inout Sup s, inout float oc, int s2, vec3 tin, vec2 uv, vec3 P, vec4 r1, vec4 r2, float fu){
+  float h = fract(P.y/3.3)*3.3, sotto = exp(-max(P.y, 0.)*.9), ma = r1.r*.62 + r2.r*.38 + fu*.05 + sotto*.10, gi = (s.alb.g - .4)*.12, fi = 0.; s.alb *= tin; bool mu = s2 == ${ST.mattoniRossi} || s2 == ${ST.mattoniScuri};
+  if (mu) { // muro intonacato: cade di più vicino ai solai, con il bordo frastagliato. Prima si vede la malta, poi i mattoni impolverati
+    s2 = ${ST.mattoniRossi}; ma += .03*cos(h*1.904) - .015; if (ma > .62) { fi = texture(tRum, uv*.71 + .19).g - .5; ma += fi*.17*ss(.62, .69, ma); } float c = ss(.690, .706, ma + gi); s.alb = mix(s.alb, vec3(.140, .126, .108)*(1. + fi*.9), c*.85); s.n *= 1. - .5*c;
+  }
+  float m = smoothstep(.735, .765, ma + gi); if (m > .01) { Sup q = leggi(s2, uv); if (mu) q.alb = mix(q.alb*1.5, vec3(.165, .130, .102), .16 + .28*r2.g); s = misto(s, q, m); oc *= 1. - .35*smoothstep(.70, .75, ma)*(1. - m); }
+  float cr = (1. - smoothstep(.03, .17, texture(tRum, uv*.093 + .4).b))*smoothstep(.50, .74, r1.g + fu*.35); s.alb *= 1. - .6*cr; oc *= 1. - .3*cr;
+  s.alb *= 1. - .62*colature(uv, P.y, h); s.alb *= mix(vec3(1.), vec3(.40, .37, .30), clamp(sotto*(.5 + r2.g*.9), 0., .9)); s.alb = mix(s.alb, s.alb*vec3(.55, .75, .42), smoothstep(.72, .95, r1.g)*sotto); s.alb *= mix(.82, 1.08, r1.g); s.ru = mix(s.ru, .95, .4);
+  annerisci(s, fu, r1, r2);
+}
+`;
 
 // ---------------------------------------------------------------- muri, pavimenti, terreno
 export function matMuro(vernice = false) {
   return grezzo({
     uniforms: STR_U, defines: vernice ? { VERNICE: 1 } : {},
-    vertexShader: VERT_BASE + /* glsl */ `in vec3 position; in vec4 aN, aD; out vec3 vP, vN; flat out vec4 vD;
-void main(){ vP = position; vN = aN.xyz; vD = aD; vec4 m = viewMatrix*vec4(position, 1.);
+    vertexShader: VERT_BASE + /* glsl */ `in vec3 position; in vec4 aN, aD; out vec3 vP; out vec4 vN; flat out vec4 vD;
+void main(){ vP = position; vN = aN; vD = aD; vec4 m = viewMatrix*vec4(position, 1.);
 #ifdef VERNICE
  m.xyz *= .9965;
 #endif
  gl_Position = projectionMatrix*m; }`,
-    fragmentShader: COMUNE + STRATO + /* glsl */ `in vec3 vP, vN; flat in vec4 vD; out vec4 o;
+    fragmentShader: COMUNE + STRATO + PARETE + /* glsl */ `in vec3 vP; in vec4 vN; flat in vec4 vD; out vec4 o;
 void main(){
-  vec3 Ng = normalize(vN), T, B, V = normalize(cameraPosition - vP); vec2 uv; assi(Ng, vP, uv, T, B); int s1 = int(vD.x + .5), s2 = int(vD.y + .5), ti = int(vD.z + .5), k = int(vD.w + .5);
+  vec3 Ng = normalize(vN.xyz), T, B, V = normalize(cameraPosition - vP); vec2 uv; assi(Ng, vP, uv, T, B); int s1 = int(vD.x + .5), s2 = int(vD.y + .5), ti = int(vD.z + .5), k = int(vD.w + .5);
   vec4 r1 = texture(tRum, uv*.021 + float(ti)*.13), r2 = texture(tRum, uv*.137 + .37); float ma = r1.r*.62 + r2.r*.38;
 #ifdef VERNICE
   if (r2.g*.5 + texture(tRum, uv*.9).r*.5 + r1.r*.35 > .74) discard; s1 = 0;
@@ -112,12 +130,8 @@ void main(){
     if (s1 < 4 || s1 > 18) { Sup b = leggi(s1, vec2(uv.x*.6 - uv.y*.8, uv.x*.8 + uv.y*.6)*.77 + 3.7); b.n = vec2(b.n.x*.6 + b.n.y*.8, -b.n.x*.8 + b.n.y*.6); s = misto(s, b, smoothstep(.42, .58, r2.g)); }
     float m = smoothstep(.70, .80, ma + (s.alb.g - .3)*.15); if (m > .01) s = misto(s, leggi(s2, uv + 1.3), m*.92); s.alb *= tin*mix(.72, 1.08, r1.g); s.alb *= 1. - .35*smoothstep(.55, 1., texture(tRum, uv*.045 + .7).g);
     float cr = texture(tRum, uv*.09).b; if (s1 < 2 || s1 == 19) { float q = (1. - smoothstep(.0, .22, cr))*smoothstep(.35, .7, r1.g); s.alb *= 1. - .7*q; }
-  } else if (k == 1) { // pareti esterne: l'intonaco cade a chiazze, la pioggia lascia colature, alla base sale lo sporco
-    float h = fract(vP.y/3.3)*3.3, sotto = exp(-max(vP.y, 0.)*.9); float m = smoothstep(.735, .765, ma + sotto*.10 + (s.alb.g - .4)*.12); s.alb *= tin;
-    if (m > .01) { float bo = smoothstep(.70, .75, ma + sotto*.10); s = misto(s, leggi(s2, uv), m); oc *= 1. - .35*bo*(1. - m); }
-    float st = texture(tRum, vec2(uv.x*.31, vP.y*.012 + .3)).r, st2 = texture(tRum, vec2(uv.x*1.3, vP.y*.03)).g; float co = smoothstep(.5, .95, st*.65 + st2*.35)*(.45 + .55*smoothstep(3.3, 1.2, 3.3 - h) + .4*smoothstep(.95, .2, h));
-    s.alb *= 1. - .62*clamp(co, 0., 1.); s.alb *= mix(vec3(1.), vec3(.40, .37, .30), clamp(sotto*(.5 + r2.g*.9), 0., .9)); s.alb = mix(s.alb, s.alb*vec3(.55, .75, .42), smoothstep(.72, .95, r1.g)*sotto); s.alb *= mix(.82, 1.08, r1.g); s.ru = mix(s.ru, .95, .4);
-  } else if (k == 0) { // pareti interne: zoccolo, fascia colorata, muffa dall'alto
+  } else if (k == 1) { intero(s, s1, r1); parete(s, oc, s2, tin, uv, vP, r1, r2, vN.w); }
+  else if (k == 0) { // pareti interne: zoccolo, fascia colorata, muffa dall'alto
     float h = fract((vP.y + .001)/3.3)*3.3; s.alb *= tin; if (s1 != 15 && (ti == 2 || ti == 4 || ti == 8 || ti == 0) && h < 1.22 && s1 != 5) { float w = smoothstep(1.22, 1.20, h)*(1. - smoothstep(.55, .75, ma)); s.alb = mix(s.alb, s.alb*vec3(.42, .55, .50), w); }
     float m = smoothstep(.80, .83, ma + (s.alb.g - .4)*.1); if (m > .01) s = misto(s, leggi(s2, uv), m); if (h < .1) { s.alb = mix(s.alb, vec3(.10, .085, .07), .75); s.n *= .3; } oc *= .55 + .45*smoothstep(.06, .3, h);
     float st = texture(tRum, vec2(uv.x*.27, vP.y*.02)).g; s.alb *= 1. - .55*smoothstep(.55, .95, st)*smoothstep(1., 3.1, h); s.alb *= mix(vec3(1.), vec3(.32, .33, .26), smoothstep(.78, .98, r1.g)*smoothstep(1.6, 3., h)); s.alb *= 1. - .4*exp(-h*3.)*(.4 + r2.g);
@@ -135,73 +149,6 @@ void main(){
   });
 }
 
-// ---------------------------------------------------------------- facciate dei palazzi chiusi: finestre disegnate con profondità finta
-const VETRO = /* glsl */ `
-// cristallo rotto: restano schegge attaccate al telaio. p da 0 a 1 nel vetro, sm = seme, q = quanto è rotto
-float schegge(vec2 p, float sm, float q){ vec2 c = p - vec2(.35 + .3*has(vec2(sm, 3.1)), .35 + .3*has(vec2(sm, 7.7))); float a = atan(c.y, c.x)*1.59155, f = floor(a*1.6 + sm*9.), t = fract(a*1.6 + sm*9.), r = length(c), l = q*(.16 + .62*has(vec2(f, sm*17.)))*(1. - .75*abs(t - .5)*2.*has(vec2(f + 4., sm))); return smoothstep(l - .012, l + .012, r); }
-`;
-export function matFacciata() {
-  return grezzo({
-    uniforms: STR_U,
-    vertexShader: VERT_BASE + /* glsl */ `in vec3 position; in vec4 aN, aD, aF; out vec3 vP; flat out vec3 vN; flat out vec4 vD; flat out vec3 vI; out float vU; void main(){ vP = position; vN = aN.xyz; vD = aD; vU = aF.x; vI = aF.yzw; gl_Position = projectionMatrix*(viewMatrix*vec4(position, 1.)); }`,
-    fragmentShader: COMUNE + STRATO + VETRO + /* glsl */ `in vec3 vP; flat in vec3 vN; flat in vec4 vD; flat in vec3 vI; in float vU; out vec4 o;
-uniform vec3 uAlto;
-void main(){
-  vec3 Ng = normalize(vN), T, B, V = normalize(cameraPosition - vP); vec2 uv; assi(Ng, vP, uv, T, B); int s1 = int(vD.x + .5), s2 = int(vD.y + .5), ti = int(vD.z + .5), fi = int(vD.w + .5); float L = vI.x, id = vI.y; bool neg = vI.z > .5;
-  vec4 r1 = texture(tRum, uv*.021 + float(ti)*.13), r2 = texture(tRum, uv*.137 + .37); float ma = r1.r*.62 + r2.r*.38, fy = floor(vP.y/3.3), h = vP.y - fy*3.3, ci = floor(vU); vec3 Tu = abs(Ng.x) > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.); vec3 Vt = vec3(dot(V, Tu), V.y, max(dot(V, Ng), .1)), St = vec3(dot(uSole, Tu), uSole.y, dot(uSole, Ng));
-  // apertura che contiene questo punto: x0..x1, y0..y1
-  float x0 = 0., x1 = 0., y0 = .9, y1 = 2.4, tipo = 0.; bool ap = false;
-  if (neg && fy < .5) { float g = floor((ci + 1.)/6.); x0 = max(0., g*6.); x1 = min(L, g*6. + 5.); y0 = .06; y1 = 2.62; tipo = 1.; ap = L > 5.; if (g < 1.) x0 = .5; if (x1 > L - .5) x1 = L - .5; }
-  else if (ci > 0. && ci < L - 1.) { if (fi == 3) { x0 = ci - mod(ci, 6.); x1 = x0 + 5.; } else { float ps = fi == 2 || fi == 4 ? 4. : 3., la = fi == 0 ? 1. : fi == 2 ? 3. : 2.; x0 = 1. + floor((ci - 1.)/ps)*ps; x1 = x0 + la; } x0 = max(x0, 1.); x1 = min(x1, L - 1.); ap = true; }
-  vec2 p = vec2(vU - x0, h - y0), dm = vec2(x1 - x0, y1 - y0); ap = ap && p.x > 0. && p.y > 0. && p.x < dm.x && p.y < dm.y; vec4 v = volume(vP, Ng);
-  if (!ap) {
-    Sup s = leggi(s1, uv); s.alb *= uTin[ti]; float sotto = exp(-max(vP.y, 0.)*.9), oc = 1., m = smoothstep(.735, .765, ma + sotto*.1 + (s.alb.g - .4)*.12); if (m > .01) { s = misto(s, leggi(s2, uv), m); oc = 1. - .3*smoothstep(.70, .75, ma)*(1. - m); }
-    float st = texture(tRum, vec2(uv.x*.31, vP.y*.012 + .3)).r, st2 = texture(tRum, vec2(uv.x*1.3, vP.y*.03)).g, co = smoothstep(.5, .95, st*.65 + st2*.35)*(.45 + .55*smoothstep(3.3, 1.2, 3.3 - h) + .4*smoothstep(.95, .2, h)); s.alb *= 1. - .62*clamp(co, 0., 1.); s.alb *= mix(vec3(1.), vec3(.40, .37, .30), clamp(sotto*(.5 + r2.g*.9), 0., .9));
-    if (tipo < .5 && dm.x > 0.) { float sm = has(vec2(x0 + fy*37., id*3.1)); if (sm < .12 && p.y > dm.y - .1) { float f = smoothstep(1.6, 0., p.y - dm.y)*smoothstep(.6, .0, max(-p.x, p.x - dm.x)); s.alb *= 1. - .88*f*(.6 + .4*r2.r); } if (p.y < 0. && p.y > -.09 && p.x > -.07 && p.x < dm.x + .07) { s.alb = vec3(.30, .29, .27)*(.7 + .5*r2.g); oc = 1.2; } if (p.y < -.09) oc *= 1. - .35*smoothstep(-.35, -.09, p.y); }
-    s.alb *= mix(.82, 1.08, r1.g); vec3 N = normalize(T*s.n.x + B*s.n.y + Ng); o = vec4(nebbia(illumina(vP, Ng, N, V, s.alb, mix(s.ru, .95, .4), s.me, oc, v), vP), 1.); return;
-  }
-  float cel = floor(p.x), sm = has(vec2(x0 + fy*37., id*3.1)), prof = tipo > .5 ? .22 : .17; vec2 q = p - Vt.xy/Vt.z*prof, sole = q + St.xy/max(St.z, .05)*prof; vec3 alb = vec3(.2), em = vec3(0.), N = Ng; float ru = .85, me = 0., oc = .7, inSole = St.z > 0. && sole.x > 0. && sole.x < dm.x && sole.y > 0. && sole.y < dm.y ? 1. : 0.;
-  if (q.x < 0. || q.y < 0. || q.x > dm.x || q.y > dm.y) { alb = uTin[ti]*vec3(.30, .29, .27)*(.6 + .6*r2.g); N = q.x < 0. ? Tu : q.x > dm.x ? -Tu : q.y < 0. ? vec3(0., 1., 0.) : vec3(0., -1., 0.); oc = .55; if (q.y < 0.) oc = .9; inSole = 1.; }
-  else if (tipo > .5 && sm < .62) { Sup s = leggi(23, vec2(q.x, -q.y)); float gr = smoothstep(.55, .75, ma); s = misto(s, leggi(21, uv), gr*.8); alb = s.alb*mix(vec3(1.), uTin[16 + int(sm*30.)%6]*1.6, .6); N = normalize(T*s.n.x + B*s.n.y + Ng); ru = s.ru; me = s.me*.6; oc = .8; alb *= 1. - .5*exp(-q.y*2.); }
-  else if ((tipo > .5 && sm < .8) || (tipo < .5 && sm > .90)) { Sup s = leggi(20, vec2(q.y*1.0, q.x + sm*7.)); float f = fract(q.y/.31 + sm); alb = s.alb*(.5 + .5*has(vec2(floor(q.y/.31 + sm), id))); oc = .8*smoothstep(.0, .07, min(f, 1. - f)); N = normalize(T*s.n.x + B*s.n.y + Ng); if (has(vec2(floor(q.y/.31 + sm), id + 5.)) > .8) { alb *= .06; } }
-  else { // serramento con vetri, dietro una stanza buia
-    float fr = tipo > .5 ? .06 : .05; vec2 g = vec2(fract(q.x), q.y); float an = tipo > .5 ? min(min(q.x, dm.x - q.x), min(q.y, dm.y - q.y)) : min(min(g.x, 1. - g.x), min(g.y, dm.y - g.y)); if (tipo < .5 && fi != 3 && abs(q.y - dm.y*.62) < .022) an = 0.; if (tipo > .5 && abs(q.y - 2.) < .03) an = 0.; if (tipo > .5 && abs(fract(q.x/2.5 + .5) - .5)*2.5 < .03) an = 0.;
-    float sv = has(vec2(cel + x0*3., fy*11. + id)); if (an < fr) { alb = (fi == 3 || tipo > .5 ? vec3(.10, .10, .11) : mix(vec3(.42, .40, .36), vec3(.16, .10, .06), step(.5, has(vec2(id, 9.)))))*(.55 + .6*r2.g); ru = .7; oc = .75; }
-    else { float ro = tipo > .5 ? .9 : sv < .42 ? 0. : sv < .8 ? .75 : 1.3; float vt = ro > 0. ? schegge(vec2(g.x, g.y/dm.y), sv, ro) : 1.; if (ro > 1.2) vt = 0.;
-      // stanza: raggio dentro una scatola
-      vec3 d = -Vt, m = vec3(floor(q.x/4.)*4., 0., 0.); vec3 a = vec3(q.x - m.x, q.y + y0, 0.); float tz = 3.6/max(-d.z, .05), tx = d.x > 0. ? (4. - a.x)/d.x : -a.x/min(d.x, -.001), ty = d.y > 0. ? (3.05 - a.y)/d.y : -a.y/min(d.y, -.001), t = min(tz, min(tx, ty)); vec3 hp = a + d*t; float lu = .20/(1. + hp.z*hp.z*.5); vec3 st = ty <= min(tx, tz) ? (d.y > 0. ? vec3(.30) : vec3(.12, .10, .08)) : mix(vec3(.30, .27, .22), vec3(.20, .26, .27), has(vec2(id, fy))); if (tz < min(tx, ty) && abs(hp.x - 2.) < .45 && hp.y < 2.1) st *= .12; st *= .6 + .6*texture(tRum, hp.xy*.3 + sm).r;
-      vec3 den = st*lu*(uCielo*.7 + uOriz*.5)*v.r; if (sm > .985 && tipo < .5) den += st*vec3(1.6, .75, .28)*(1. + .15*sin(uT*7. + sm*90.)); float te = has(vec2(cel + 3., fy + id*7.)); if (te < .2 && tipo < .5) { float bo = .25 + .6*has(vec2(cel, id)) + .1*texture(tRum, vec2(q.x*.9, sm)).r; if (q.y > dm.y*(1. - bo)) den = mix(vec3(.30, .26, .20), vec3(.26, .12, .10), sm)*(.45 + .35*sin(q.x*38. + 3.*r2.r))*(uCielo*.5 + uOriz*.3)*v.r*.5; }
-      float nv = Vt.z, F = .05 + .95*pow(1. - nv, 5.); vec3 R = reflect(-V, normalize(Ng + (vec3(r2.r, r2.g, r1.r) - .5)*.035)); vec3 rf = mix(uOriz, uAlto, clamp(R.y*1.5, 0., 1.))*(R.y > -.02 ? 1. : .25)*smoothstep(.1, .5, v.r); float gl = pow(max(dot(R, uSole), 0.), 900.)*30. + pow(max(dot(R, uSole), 0.), 60.)*.5; float su = .10 + .35*smoothstep(.4, 1., r2.g) + .3*exp(-g.y*5.);
-      if (gl > .01) rf += uSoleC*gl*ombra(vP, Ng); vec3 vet = mix(den*.75, vec3(.33, .31, .27)*(uCielo*.6 + uOriz*.4)*v.r, su*.5) + rf*F*1.3; o = vec4(nebbia(mix(den, vet, vt), vP), 1.); return; }
-  }
-  if (inSole < .5) { vec4 w = v; vec3 c = illumina(vP - uSole*0., Ng, N, V, alb, ru, me, oc, vec4(min(v.r, .0014), v.gba)); c += alb*(mix(uTerra, uCielo, N.y*.5 + .5)*v.r)*oc; o = vec4(nebbia(c, vP), 1.); }
-  else o = vec4(nebbia(illumina(vP, Ng, N, V, alb, ru, me, oc, v), vP), 1.);
-}`,
-  });
-}
-
-// ---------------------------------------------------------------- infissi dei palazzi visitabili: telai e schegge veri, si vede dentro
-export function matInfissi() {
-  return grezzo({
-    side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { uVicino: { value: 42 } },
-    vertexShader: VERT_BASE + /* glsl */ `in vec3 position; in vec4 aN, aD; in vec2 aU; out vec3 vP; flat out vec3 vN; flat out vec4 vD; out vec2 vU; void main(){ vP = position; vN = aN.xyz; vD = aD; vU = aU; gl_Position = projectionMatrix*(viewMatrix*vec4(position, 1.)); }`,
-    fragmentShader: COMUNE + VETRO + /* glsl */ `in vec3 vP; flat in vec3 vN; flat in vec4 vD; in vec2 vU; out vec4 o; uniform float uVicino;
-void main(){
-  float d = distance(cameraPosition, vP), sm = vD.y/255., sm2 = vD.z/255.; bool fuori = gl_FrontFacing; int ti = int(vD.x + .5); vec3 Ng = normalize(vN)*(fuori ? 1. : -1.), V = normalize(cameraPosition - vP); float al = vD.w*.01, nero = fuori ? smoothstep(uVicino - 5., uVicino, d) : 0.;
-  vec4 r2 = texture(tRum, vU*.23 + sm); float an = ti == 1 ? min(vU.y, al - vU.y) : min(min(vU.x, 1. - vU.x), min(vU.y, al - vU.y)), fr = ti == 1 ? .07 : .05; if (ti == 0 && sm2 > .5 && abs(vU.y - al*.62) < .02) an = 0.; vec3 alb = vec3(0.); float a = 0.;
-  if (ti == 3) { if (nero < .5) discard; o = vec4(nebbia(vec3(.004), vP), 1.); return; }
-  if (an < fr) { alb = (ti == 1 ? vec3(.10, .10, .11) : mix(vec3(.42, .40, .36), vec3(.17, .11, .065), step(.5, sm2)))*(.5 + .7*r2.g); vec4 v = volume(vP, Ng); o = vec4(nebbia(illumina(vP, Ng, Ng, V, alb, .75, 0., .9, v), vP), 1.); return; }
-  float ro = ti == 1 ? (sm < .75 ? 1.3 : .9) : sm < .22 ? 0. : sm < .62 ? .8 : 1.3; if (ro < 1.2) a = ro > 0. ? schegge(vec2(vU.x, vU.y/al), sm, ro) : 1.;
-  if (a < .5 && nero < .5) discard; vec4 v = volume(vP, Ng); vec3 c = vec3(.004);
-  if (a > .5) { float su = .22 + .5*smoothstep(.45, 1., r2.g) + .3*exp(-vU.y*4.); vec3 R = reflect(-V, Ng); float nv = max(dot(V, Ng), .0), F = .06 + .94*pow(1. - nv, 5.); c = vec3(.30, .28, .24)*su*((uCielo*.5 + uOriz*.5)*max(v.r, volume(vP, -Ng).r*.6) + v.gba) + riflesso(R)*F*v.r; if (uTorC.r > 0. || uNL > 0) c += illumina(vP, Ng, Ng, V, vec3(.25)*su, .25, 0., 1., vec4(0.)); a = mix(su*.75 + F*.6, 1., nero); } else a = 1.;
-  o = vec4(nebbia(c, vP), clamp(a, 0., 1.));
-#ifdef NITIDO
-  if (o.a < fract(52.9829189*fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
-#endif
-}`,
-  });
-}
-
 // ---------------------------------------------------------------- cielo
 export function matCielo() {
   return grezzo({
@@ -213,11 +160,12 @@ void main(){
   vec2 p = r.xz/(h + .16); float w = uT*.0011, n = texture(tRum, p*.041 + vec2(w, w*.4)).r*.55 + texture(tRum, p*.113 - vec2(w*1.6, 0.)).g*.3 + texture(tRum, p*.31 + vec2(w*2.4, w)).r*.15, n2 = texture(tRum, p*.041 + vec2(w, w*.4) + uSole.xz*.018).r*.55 + texture(tRum, p*.113 - vec2(w*1.6, 0.) + uSole.xz*.03).g*.45; float d = smoothstep(.36, .70, n), lu = clamp((n - n2)*2.6 + .5, 0., 1.);
   if (uStelle > 0.) { vec2 s = r.xz/(h + .35)*95.; float q = has(floor(s)); c += step(.9965, q)*smoothstep(.45, .0, length(fract(s) - .5))*uStelle*(.4 + .6*sin(uT*2. + q*900.))*(1. - d); }
   vec3 nu = mix(uNuv*.55, uNuv*1.25 + uSoleC*(.018 + pow(sd, 5.)*.16), lu); c = mix(c, nu, d*.88*smoothstep(.0, .14, h)); float di = smoothstep(.99955, .9998, sd); if (uDisco > 1.5) di = smoothstep(.99968, .99982, sd)*(.7 + .3*texture(tRum, r.xy*9.).r); c += uSoleC*di*(uDisco > 1.5 ? 9. : 14.)*(1. - d*.92);
-  o = vec4(mix(c, colNeb(r), exp(-h*uNeb.w)), 1.);
+  c = mix(c, colNeb(r), exp(-h*uNeb.w)); if (r.y < 0.) c = nebbia(uTerra*.6, cameraPosition + r*(max(cameraPosition.y + .14, .1)/max(-r.y, 1e-4))); // sotto l'orizzonte: il terreno con la sua foschia, così le fessure sottili non si vedono
+  o = vec4(c, 1.);
 }`,
   });
 }
 
 // ---------------------------------------------------------------- solo profondità (ombre)
 export const matProfondita = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: VERT_BASE + 'in vec3 position; void main(){ gl_Position = projectionMatrix*(viewMatrix*vec4(position, 1.)); }', fragmentShader: 'precision lowp float; out vec4 o; void main(){ o = vec4(1.); }' });
-export { VERT_BASE, STRATO };
+export { VERT_BASE, STRATO, PARETE };

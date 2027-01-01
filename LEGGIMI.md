@@ -12,7 +12,7 @@ Il gioco è gratuito, non chiede un account e non raccoglie dati. Contiene viole
 
 - Un computer con mouse e tastiera. Il gioco non è adatto a telefoni e tablet.
 - Un browser aggiornato. La versione 1.4 è provata su Mac con Chrome 159 e con il motore di Safari. La 1.0 è provata anche con Firefox. Edge usa lo stesso motore di Chrome, ma non è provato.
-- Circa 35 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
+- Circa 38 MB da scaricare al primo avvio, più altri 6 MB mentre giochi.
 
 Se il gioco va a scatti, apri le opzioni e scegli la qualità «Bassa». Il gioco abbassa da solo la risoluzione quando la scheda video non tiene il passo.
 
@@ -60,6 +60,10 @@ Con M si apre la cartina grande. Mostra le munizioni, i rottami e le torri di gu
 ## La città
 
 La città misura circa 480 metri per lato. Ha 240 edifici: in 54 si entra e si sale fino al tetto. Le zone sono centro, case popolari, vie dei negozi, zona industriale, ospedale, scuola, parco, campo militare e Piazza dell'Evacuazione.
+
+I palazzi sono di cinque tipi: condomini con avvolgibili e balconi, case d'epoca con persiane, palazzi di mattoni, officine, uffici con lunghe file di finestre. Al piano terra ci sono vetrine, insegne, portoni e saracinesche. Tutto è rovinato: vetri rotti, infissi divelti, finestre chiuse con assi, crepe, edera.
+
+Le bombe hanno aperto 126 squarci in 99 palazzi. Dove manca il muro si vedono solai crollati, travi, tondini di ferro piegati e stanze con i mobili. Ai piedi ci sono mucchi di macerie su cui si cammina. In 47 di questi palazzi si entra, e dagli squarci si guarda e si spara fuori.
 
 Ogni stanza è arredata secondo il suo uso: cucine, bagni, camere, uffici, corsie, aule, officine, negozi. Anche fuori ogni zona ha le sue cose: mercato, parco giochi, tombe, barelle davanti agli ospedali, ripari di fortuna sui tetti.
 
@@ -148,9 +152,19 @@ La cartella `strumenti/` contiene gli script che hanno preparato i modelli e que
 - **Solar System Scope**, foto della Terra sul mappamondo, licenza CC BY 4.0: https://www.solarsystemscope.com/textures/. I colori sono stati cambiati.
 - **ISTAT**, confini delle regioni sulla carta d'Italia, tramite openpolis, licenza CC BY 4.0: https://github.com/openpolis/geojson-italy. Le linee sono state semplificate.
 - **Caratteri** Barlow, Barlow Condensed, Courier Prime, Caveat Brush, Lobster Two e Abril Fatface, licenza SIL OFL 1.1. Il testo è in `assets/caratteri/LICENZE.txt`.
-- Alberi, torri di guardia e oggetti all'aperto sono fatti in Blender per il gioco. Città, suoni, musica e gran parte degli arredi sono generati dal codice.
+- Palazzi, squarci, macerie, alberi, torri di guardia e oggetti all'aperto sono fatti in Blender per il gioco. Pianta della città, suoni, musica e gran parte degli arredi sono generati dal codice.
 
 ## Versioni
+
+### 1.5 (01/01/2027)
+
+- **Scale**: le rampe sono larghe 3 metri, prima erano 2. I pianerottoli sono profondi 2 metri, prima era 1. Lungo i muri c'è il corrimano.
+- **Palazzi**: rifatti tutti in Blender. Sono condomini con avvolgibili e balconi, case d'epoca con persiane, palazzi di mattoni, officine e uffici. Al piano terra ci sono negozi con vetrine e insegne, portoni e saracinesche. Sono nuovi anche i palazzi oltre il confine e le torri all'orizzonte.
+- **Squarci**: sono 126, in 99 palazzi. I muri sono sfondati, i solai crollati, le travi spezzate, i tondini di ferro piegati. Dietro si vedono le stanze con i mobili.
+- **Macerie**: ai piedi degli squarci ci sono mucchi di calcinacci, pezzi di solaio e travi. Ci si cammina sopra.
+- **Degrado**: vetri rotti o assenti, infissi divelti, finestre chiuse con assi, intonaco caduto, fuliggine attorno agli squarci, crepe ed edera.
+- **Velocità**: il gioco non disegna più ciò che è nascosto dietro i palazzi. Usa circa 90 MB in meno nel browser.
+- **Torri di guardia**: alcune sono in un posto diverso. Tra una torre e un'auto ora c'è sempre lo spazio per passare.
 
 ### 1.4 (30/12/2026)
 

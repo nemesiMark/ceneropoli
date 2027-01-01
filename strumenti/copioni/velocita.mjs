@@ -1,6 +1,6 @@
-// ciclo vero nei posti più pesanti (parco, piazza, campo, vie, tetto): si gira su sé stessi per 7 secondi. Stampa i tempi dei fotogrammi e la risoluzione scelta dal gioco. Densità 2, come lo schermo di un MacBook
+// ciclo vero nei posti più pesanti (parco, piazza, campo, vie, cortili): si gira su sé stessi per 7 secondi. Stampa i tempi dei fotogrammi e la risoluzione scelta dal gioco. Densità 2, come lo schermo di un MacBook
 export const opzioni = { modo: 'vero', q: process.env.QUAL || 'media', dpr: 2 };
-const POSTI = [['parco nord', 186, 414, 0.3], ['parco sud', 213, 455, 0], ['piazza', 205, 294, 0.5], ['cortile verde', 292, 320, 0], ['campo', 427, 62, 0], ['via', 254, 262, 0], ['cimitero', 446, 30, 1.5]];
+const POSTI = [['parco nord', 186, 414, 0.3], ['parco sud', 213, 455, 0], ['piazza', 205, 294, 0.5], ['cortile verde', 292, 320, 0], ['campo', 427, 62, 0], ['via', 165, 294, 2.4], ['cimitero', 446, 30, 1.5], ['giardino', 236, 101, 2]];
 export default async ({ pag, vai, dico, errori }) => {
   const poi = (ms) => new Promise((f) => setTimeout(f, ms));
   await vai(() => { let el = null; Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => el }); Element.prototype.requestPointerLock = function () { el = this; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 20); return Promise.resolve(); }; document.exitPointerLock = () => { if (!el) return; el = null; setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 5); }; });

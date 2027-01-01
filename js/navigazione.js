@@ -1,6 +1,6 @@
 // Rete di cammino: una cella per metro e per piano, collegata attraverso porte, scale e passerelle.
 // La distanza dal giocatore si calcola a pezzi, un po' per fotogramma, e tutti gli zombie la leggono.
-import { S, H, N2, LIV, B, PASSA } from './mappa.js';
+import { S, H, N2, LIV, B, PASSA, inStrada } from './mappa.js';
 const DX = [1, -1, 0, 0], DZ = [0, 0, 1, -1], INF = 65535;
 // Ogni passaggio tra due celle è un numero: 0 = chiuso; nei bit bassi 1, 2 o 3 = si scende di un piano, si resta, si sale. Più 16 = si scavalca, 32 = c'è un oggetto in mezzo, 64 e 128 = un oggetto taglia la diagonale verso +z e verso −z.
 const SALTO = 16, STRETTO = 32, CHIUSO = SALTO | STRETTO, OLTRE = 9, LARGO = 0.15, COSTO = Uint8Array.from({ length: 16 }, (_, i) => 1 + (i & 1 ? 7 : 0) + (i & 2 ? OLTRE : 0));
@@ -8,12 +8,12 @@ const SALTO = 16, STRETTO = 32, CHIUSO = SALTO | STRETTO, OLTRE = 9, LARGO = 0.1
 export function quotaSup(s, x, z) { const t = s.asse === 'x' ? (x - s.x0) / (s.x1 - s.x0) : (z - s.z0) / (s.z1 - s.z0); return s.ya + (s.yb - s.ya) * Math.min(1, Math.max(0, t)); }
 
 export function creaNavigazione(M) {
-  const { pav, mx, mz, pieno, edDi, blocco, hT, edifici } = M, TOT = N2 * LIV;
+  const { pav, mx, mz, pieno, scavo, edDi, blocco, hT, edifici } = M, TOT = N2 * LIV;
   const quota = new Float32Array(TOT).fill(-99), vic = new Uint8Array(TOT * 4), extra = new Uint8Array(TOT);
-  for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const k = z * S + x; if (pieno[k]) continue; if (!edDi[k]) { const i = z * (S + 1) + x; quota[k] = (hT[i] + hT[i + 1] + hT[i + S + 1] + hT[i + S + 2]) / 4 - (M.strada(x, z) ? 0.12 : 0); } }
-  for (let f = 0; f < LIV; f++) for (let k = 0; k < N2; k++) if (pav[f * N2 + k] && !(f === 0 && !edDi[k])) quota[f * N2 + k] = f * H;
-  for (let k = 0; k < N2; k++) if (pieno[k] && pieno[k] < LIV) quota[pieno[k] * N2 + k] = pieno[k] * H; // tetti dei palazzi chiusi: ci si arriva saltando
-  for (const s of M.sup) for (let z = s.z0; z < s.z1; z++) for (let x = s.x0; x < s.x1; x++) { const y = quotaSup(s, x + 0.5, z + 0.5); quota[Math.floor((y + 0.001) / H) * N2 + z * S + x] = y; if (s.tipo === 'crollo' && y > 1.9) quota[z * S + x] = Math.max(quota[z * S + x], M.strada(x, z) ? -0.12 : 0); }
+  const piana = (h) => h; for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const k = z * S + x; if (!edDi[k] || scavo[k] & 1) { const i = z * (S + 1) + x; const q = M.giu(k) ? inStrada : piana; quota[k] = (q(hT[i]) + q(hT[i + 1]) + q(hT[i + S + 1]) + q(hT[i + S + 2])) / 4; } }
+  for (let f = 0; f < LIV; f++) for (let k = 0; k < N2; k++) if (pav[f * N2 + k] && !(f === 0 && !edDi[k]) && !(pieno[k] && f !== pieno[k] && !(scavo[k] >> f & 1))) quota[f * N2 + k] = f * H;
+  for (let k = 0; k < N2; k++) if (pieno[k] && pieno[k] < LIV && !(scavo[k] >> pieno[k] & 1)) quota[pieno[k] * N2 + k] = pieno[k] * H; // tetti dei palazzi chiusi: ci si arriva saltando
+  for (const s of M.sup) for (let z = s.z0; z < s.z1; z++) for (let x = s.x0; x < s.x1; x++) { const y = quotaSup(s, x + 0.5, z + 0.5); quota[Math.floor((y + 0.001) / H) * N2 + z * S + x] = y; if (s.tipo === 'crollo' && y > 1.9) quota[z * S + x] = Math.max(quota[z * S + x], M.giu(z * S + x) ? -0.12 : 0); }
   for (const i of [0, 1, 2, S - 3, S - 2, S - 1]) for (let q = 0; q < S; q++) quota[i * S + q] = quota[q * S + i] = -99; // oltre il bordo non si va: BORDO in fisica.js
   function bordo(L, x, z, d) { const k = L * N2; return d === 0 ? mx[k + z * S + x + 1] : d === 1 ? mx[k + z * S + x] : d === 2 ? mz[k + (z + 1) * S + x] : mz[k + z * S + x]; }
   function collega(f, x, z) {
